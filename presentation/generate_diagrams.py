@@ -12,9 +12,11 @@ os.makedirs(OUT_DIR, exist_ok=True)
 for fpath in [
     "/usr/share/fonts/noto/NotoSans-Regular.ttf",
     "/usr/share/fonts/noto/NotoSans-Bold.ttf",
-    "/usr/share/fonts/noto/NotoSans-BoldItalic.ttf",
+    "/usr/share/fonts/noto/NotoSerifDisplay-Bold.ttf",
+    "/usr/share/fonts/noto/NotoSerifDisplay-Regular.ttf",
+    "/usr/share/fonts/noto/NotoSerif-Regular.ttf",
+    "/usr/share/fonts/noto/NotoSerif-Bold.ttf",
     "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf",
-    "/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Bold.ttf",
 ]:
     if os.path.exists(fpath):
         fm.fontManager.addfont(fpath)
@@ -22,18 +24,24 @@ for fpath in [
 plt.rcParams["font.family"] = "Noto Sans"
 plt.rcParams["axes.unicode_minus"] = False
 
-BG_DARK = "#07111F"
-BG_PANEL = "#0D1C30"
-CYAN = "#22D3EE"
-BLUE = "#38BDF8"
-EMERALD = "#10B981"
-AMBER = "#F59E0B"
-CORAL = "#FB7185"
-TEXT_LIGHT = "#F1F5F9"
-TEXT_MUTED = "#94A3B8"
+# Warm Editorial Palette (Kinfolk / Stripe Press inspired)
+ALABASTER = "#FAF8F5"
+LINEN = "#F3EFE8"
+PAPER = "#FFFFFF"
+ESPRESSO = "#231F20"
+TAUPE = "#6B645E"
+SAGE = "#5F7A61"
+SAGE_SOFT = "#E9EFE9"
+TERRACOTTA = "#D96B43"
+TERRA_SOFT = "#FBF0EC"
+SAND = "#E7E1D7"
+HAIRLINE = "#DDD6CC"
+
+FONT_SERIF = "Noto Serif Display"
+FONT_SANS = "Noto Sans"
 
 
-def round_rect(ax, x, y, w, h, r=0.02, fc=BG_PANEL, ec="none", lw=1.2, alpha=1.0, zorder=2):
+def round_rect(ax, x, y, w, h, r=0.8, fc=PAPER, ec=HAIRLINE, lw=1.0, alpha=1.0, zorder=2):
     patch = FancyBboxPatch(
         (x, y), w, h,
         boxstyle=f"round,pad=0,rounding_size={r}",
@@ -43,12 +51,12 @@ def round_rect(ax, x, y, w, h, r=0.02, fc=BG_PANEL, ec="none", lw=1.2, alpha=1.0
     return patch
 
 
-def arrow(ax, x1, y1, x2, y2, color=CYAN, lw=2.2, rad=0.0, style="-|>", ls="-", zorder=5):
+def arrow(ax, x1, y1, x2, y2, color=SAGE, lw=2.0, rad=0.0, style="-|>", ls="-", zorder=5):
     arr = FancyArrowPatch(
         (x1, y1), (x2, y2),
         connectionstyle=f"arc3,rad={rad}",
         arrowstyle=style,
-        mutation_scale=15,
+        mutation_scale=13,
         linewidth=lw,
         linestyle=ls,
         color=color,
@@ -58,179 +66,178 @@ def arrow(ax, x1, y1, x2, y2, color=CYAN, lw=2.2, rad=0.0, style="-|>", ls="-", 
     return arr
 
 
+# ---------------------------------------------------------------------------
+# 1. EDITORIAL SYSTEM ARCHITECTURE DIAGRAM (Slide 4)
+# ---------------------------------------------------------------------------
 def make_architecture_diagram():
-    fig = plt.figure(figsize=(12.5, 5.65), dpi=300, facecolor=BG_DARK)
-    ax = fig.add_axes([0, 0, 1, 1], facecolor=BG_DARK)
+    fig = plt.figure(figsize=(11.9, 4.95), dpi=300, facecolor=ALABASTER)
+    ax = fig.add_axes([0, 0, 1, 1], facecolor=ALABASTER)
     ax.set_xlim(0, 100)
-    ax.set_ylim(0, 56.5)
+    ax.set_ylim(0, 49.5)
     ax.axis("off")
 
-    round_rect(ax, 1.2, 2.0, 38.0, 52.0, r=1.4, fc="#0B1829", ec="#1D3B5E", lw=1.4)
-    ax.text(2.8, 50.8, "EDGE HARDWARE · EXTERNAL FLUSH UNIT", color=CYAN, fontsize=10.3, fontweight="bold")
-    ax.text(2.8, 48.2, "Clamps outside existing urinal valve (zero plumbing cut)", color=TEXT_MUTED, fontsize=8.3)
-    ax.plot([2.8, 37.5], [46.6, 46.6], color="#1D3B5E", lw=1.0)
+    # Left Column: Flush Unit on the Urinal (x: 1 .. 38)
+    round_rect(ax, 1.0, 1.5, 37.5, 46.5, r=1.6, fc=LINEN, ec=HAIRLINE, lw=1.1)
+    ax.text(3.0, 44.5, "At the Urinal", color=ESPRESSO, fontsize=12.5, fontweight="bold", fontfamily=FONT_SERIF)
+    ax.text(3.0, 42.1, "External pod clipped onto the existing valve", color=TAUPE, fontsize=8.4)
+    ax.plot([3.0, 36.5], [40.7, 40.7], color=HAIRLINE, lw=0.9)
 
-    hw_layers = [
-        (37.5, CYAN, "1. Presence & Safety Sensing",
-         "ToF Laser (VL53L0X) / mmWave Radar",
-         "Detects arrival + dwell (>3s) + exit; ignores walk-bys"),
-        (27.0, BLUE, "2. ESP32 Edge Controller & Log Core",
-         "FSM Logic · Flash Ring Buffer · BLE 5.0 / Wi-Fi",
-         "Controls flush timing offline; logs every flush locally"),
-        (16.5, AMBER, "3. Actuation Driver & Fault Sense",
-         "Motor Driver · INA219 Current Sense · Endstop",
-         "Monitors close time & stall current to catch jams"),
-        (4.5, EMERALD, "4. Mechanical Clamp & Existing Valve",
-         "High-Torque Servo + Universal Clamp > Pipeline",
-         "Spring return closes on power loss; manual override OK"),
+    hw_steps = [
+        (32.5, SAGE, "Presence Eye (ToF / Radar)",
+         "Notices someone walk up, wait (>3s), and step away"),
+        (23.5, SAGE, "Microcontroller & Memory (ESP32)",
+         "Runs flush timing 24/7 offline and saves each count"),
+        (14.5, TERRACOTTA, "Motor & Effort Check",
+         "Watches motor pull so a sticking valve is caught early"),
+        (3.8, ESPRESSO, "External Clamp & Pipeline Valve",
+         "Turns or presses existing handle; spring closes if power fails"),
     ]
-    for y, col, title, sub, desc in hw_layers:
-        round_rect(ax, 2.7, y, 30.8, 7.6, r=0.8, fc="#102238", ec="none")
-        ax.add_patch(Rectangle((2.7, y), 0.55, 7.6, facecolor=col, edgecolor="none", zorder=3))
-        ax.text(4.1, y + 5.3, title, color=TEXT_LIGHT, fontsize=9.5, fontweight="bold", zorder=4)
-        ax.text(4.1, y + 3.2, sub, color=col, fontsize=7.9, fontfamily="JetBrainsMono NF", zorder=4)
-        ax.text(4.1, y + 1.1, desc, color=TEXT_MUTED, fontsize=7.6, zorder=4)
+    for y, dot_col, title, desc in hw_steps:
+        round_rect(ax, 2.8, y, 30.2, 6.8, r=0.9, fc=PAPER, ec=HAIRLINE, lw=0.9)
+        ax.add_patch(Circle((4.5, y + 4.5), 0.7, facecolor=dot_col, zorder=4))
+        ax.text(6.0, y + 4.5, title, color=ESPRESSO, fontsize=9.2, fontweight="bold", va="center", zorder=4)
+        ax.text(4.0, y + 1.8, desc, color=TAUPE, fontsize=7.6, va="center", zorder=4)
 
-    arrow(ax, 18.0, 37.5, 18.0, 34.8, color=CYAN, lw=1.8)
-    arrow(ax, 18.0, 27.0, 18.0, 24.3, color=BLUE, lw=1.8)
-    arrow(ax, 18.0, 16.5, 18.0, 12.3, color=AMBER, lw=1.8)
-    arrow(ax, 33.7, 20.3, 33.7, 30.8, color=CORAL, lw=1.6, rad=-0.28, style="-|>")
-    ax.text(36.4, 25.5, "Current\n&\nEndstop", color=CORAL, fontsize=6.9, fontweight="bold", va="center", ha="center")
+    arrow(ax, 17.8, 32.5, 17.8, 30.5, color=SAGE, lw=1.7)
+    arrow(ax, 17.8, 23.5, 17.8, 21.5, color=SAGE, lw=1.7)
+    arrow(ax, 17.8, 14.5, 17.8, 10.8, color=ESPRESSO, lw=1.7)
+    arrow(ax, 33.2, 17.9, 33.2, 26.8, color=TERRACOTTA, lw=1.5, rad=-0.28)
+    ax.text(36.0, 22.3, "Jam\nalert", color=TERRACOTTA, fontsize=7.2, fontweight="bold", ha="center", va="center")
 
-    ax.text(49.7, 50.8, "COMMUNICATION BUS", color=TEXT_LIGHT, fontsize=9.8, fontweight="bold", ha="center")
-    ax.text(49.7, 48.2, "Offline-first BLE + Optional Wi-Fi", color=TEXT_MUTED, fontsize=8.1, ha="center")
+    # Center Bridge: Simple Wireless Handshake (x: 39.5 .. 59.5)
+    ax.text(49.5, 44.5, "Wireless Bridge", color=ESPRESSO, fontsize=11.5, fontweight="bold", ha="center", fontfamily=FONT_SERIF)
+    ax.text(49.5, 42.1, "Bluetooth when walking past", color=TAUPE, fontsize=8.2, ha="center")
 
-    channels = [
-        (39.0, CYAN, "BLE WRITE · CALIBRATION",
-         "open_angle · T_open · Q_flow\nSent once after Camera AI setup", "->"),
-        (29.0, EMERALD, "BLE NOTIFY · LIVE_STATE",
-         "IDLE > PRESENT > FLUSH > CLOSED\nLive valve state & motor current", "<-"),
-        (19.0, BLUE, "BLE SYNC · LOG_BATCH",
-         "Bulk offline flush records (<2s)\nWalk-by sync, zero Wi-Fi needed", "<-"),
-        (9.0, "#A78BFA", "OPTIONAL WI-FI UPLINK",
-         "Facility cloud sync (when available)\nMulti-floor remote alerts", "<->"),
+    links = [
+        (34.5, SAGE, "Setup & Calibration", "Phone sends valve angle &\nflush time (T_open)", "->"),
+        (25.0, SAGE, "Live Flush State", "Shows valve moving &\neffort during test", "<-"),
+        (15.5, TERRACOTTA, "Offline Log Sync", "Pulls weeks of flush counts\nin <2s (no Wi-Fi needed)", "<-"),
+        (6.0, TAUPE, "Optional Wi-Fi", "Sends building totals to\nfacility dashboard", "<->"),
     ]
-    for y, col, label, detail, direction in channels:
-        if direction == "->":
-            arrow(ax, 59.2, y + 1.5, 39.8, y + 1.5, color=col, lw=2.3)
-        elif direction == "<-":
-            arrow(ax, 39.8, y + 1.5, 59.2, y + 1.5, color=col, lw=2.3)
+    for y, col, lbl, sub, dir_flag in links:
+        if dir_flag == "->":
+            arrow(ax, 59.5, y + 1.2, 39.0, y + 1.2, color=col, lw=2.0)
+        elif dir_flag == "<-":
+            arrow(ax, 39.0, y + 1.2, 59.5, y + 1.2, color=col, lw=2.0)
         else:
-            arrow(ax, 39.8, y + 1.5, 59.2, y + 1.5, color=col, lw=1.8, style="<->", ls="--")
-        ax.text(49.5, y + 3.0, label, color=col, fontsize=7.9, fontweight="bold", ha="center", fontfamily="JetBrainsMono NF")
-        ax.text(49.5, y - 0.5, detail, color=TEXT_MUTED, fontsize=7.3, ha="center", va="top")
+            arrow(ax, 39.0, y + 1.2, 59.5, y + 1.2, color=col, lw=1.6, style="<->", ls="--")
+        ax.text(49.2, y + 2.6, lbl, color=col, fontsize=8.3, fontweight="bold", ha="center")
+        ax.text(49.2, y - 0.6, sub, color=TAUPE, fontsize=7.4, ha="center", va="top")
 
-    round_rect(ax, 59.8, 2.0, 39.0, 52.0, r=1.4, fc="#0B1E33", ec="#1D4D6E", lw=1.4)
-    ax.text(61.4, 50.8, "MOBILE BRAIN · ANDROID / iQOO 16", color=EMERALD, fontsize=10.3, fontweight="bold")
-    ax.text(61.4, 48.2, "Camera AI calibration · Acoustic diagnostics · Water ROI", color=TEXT_MUTED, fontsize=8.3)
-    ax.plot([61.4, 97.2], [46.6, 46.6], color="#1D4D6E", lw=1.0)
+    # Right Column: Inside the Mobile App (x: 60.0 .. 99.0)
+    round_rect(ax, 60.0, 1.5, 39.0, 46.5, r=1.6, fc=SAGE_SOFT, ec="#C9D6C9", lw=1.1)
+    ax.text(62.0, 44.5, "In the Mobile App", color=ESPRESSO, fontsize=12.5, fontweight="bold", fontfamily=FONT_SERIF)
+    ax.text(62.0, 42.1, "Guides setup, listens for leaks, and counts savings", color=TAUPE, fontsize=8.4)
+    ax.plot([62.0, 97.0], [40.7, 40.7], color="#C9D6C9", lw=0.9)
 
-    app_layers = [
-        (37.5, CYAN, "1. CameraX + On-Device Vision (NPU)",
-         "TFLite / LiteRT Valve & Bracket Detector",
-         "Identifies push/lever/rotary valve + tilt > motor angles"),
-        (27.0, CORAL, "2. Phone Mic + Acoustic Leak Classifier",
-         "AudioRecord + 2–6 kHz FFT Spectral Check",
-         "Detects silent seal hiss/trickles motor sensors miss"),
-        (16.5, EMERALD, "3. Local SQLite + Deterministic Water Engine",
-         "Saved = Sum(V_classic - Q x T_open) + INR ROI",
-         "Computes exact liters saved offline; zero LLM math"),
-        (4.5, "#A78BFA", "4. On-Device LLM Copilot (Gemma / MediaPipe)",
-         "Natural-Language Facility Brief & Voice Q&A",
-         "Turns verified JSON logs into plain alerts & voice help"),
+    app_steps = [
+        (32.5, SAGE, "1. Camera Setup Guide",
+         "Spots valve style & tilt so plumber calibrates in seconds"),
+        (23.5, TERRACOTTA, "2. 5-Second Acoustic Leak Check",
+         "Phone mic hears hidden dripping hiss motors cannot feel"),
+        (14.5, SAGE, "3. Exact Water-Saved Ledger",
+         "Multiplies flushes by (Before - After) using local database"),
+        (3.8, ESPRESSO, "4. Plain-Language Staff Brief",
+         "On-device AI summarizes savings & answers voice questions"),
     ]
-    for y, col, title, sub, desc in app_layers:
-        round_rect(ax, 61.3, y, 31.6, 7.6, r=0.8, fc="#102840", ec="none")
-        ax.add_patch(Rectangle((61.3, y), 0.55, 7.6, facecolor=col, edgecolor="none", zorder=3))
-        ax.text(62.7, y + 5.3, title, color=TEXT_LIGHT, fontsize=9.5, fontweight="bold", zorder=4)
-        ax.text(62.7, y + 3.2, sub, color=col, fontsize=7.9, fontfamily="JetBrainsMono NF", zorder=4)
-        ax.text(62.7, y + 1.1, desc, color=TEXT_MUTED, fontsize=7.6, zorder=4)
+    for y, dot_col, title, desc in app_steps:
+        round_rect(ax, 61.8, y, 31.2, 6.8, r=0.9, fc=PAPER, ec="#CFD9CF", lw=0.9)
+        ax.add_patch(Circle((63.5, y + 4.5), 0.7, facecolor=dot_col, zorder=4))
+        ax.text(65.0, y + 4.5, title, color=ESPRESSO, fontsize=9.2, fontweight="bold", va="center", zorder=4)
+        ax.text(63.0, y + 1.8, desc, color=TAUPE, fontsize=7.6, va="center", zorder=4)
 
-    arrow(ax, 77.1, 27.0, 77.1, 24.3, color=CORAL, lw=1.8)
-    arrow(ax, 77.1, 16.5, 77.1, 12.3, color=EMERALD, lw=1.8)
-    arrow(ax, 93.2, 41.3, 93.2, 20.3, color=CYAN, lw=1.6, rad=0.22)
-    ax.text(96.0, 30.8, "Q &\nBaseline", color=CYAN, fontsize=7.0, fontweight="bold", ha="center", va="center")
+    arrow(ax, 77.4, 23.5, 77.4, 21.5, color=TERRACOTTA, lw=1.7)
+    arrow(ax, 77.4, 14.5, 77.4, 10.8, color=SAGE, lw=1.7)
+    arrow(ax, 93.4, 35.9, 93.4, 17.9, color=SAGE, lw=1.5, rad=0.22)
+    ax.text(96.2, 26.8, "Flow\nrate", color=SAGE, fontsize=7.3, fontweight="bold", ha="center", va="center")
 
-    fig.savefig(os.path.join(OUT_DIR, "diag_architecture.png"), dpi=300, facecolor=BG_DARK)
+    fig.savefig(os.path.join(OUT_DIR, "diag_architecture.png"), dpi=300, facecolor=ALABASTER)
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# 2. MECHANISM & SENSING FUNDAMENTALS (Slide 5)
+# ---------------------------------------------------------------------------
 def make_mechanism_diagram():
-    fig = plt.figure(figsize=(12.5, 5.55), dpi=300, facecolor="#F8FAFC")
-    ax_left = fig.add_axes([0.015, 0.03, 0.465, 0.94], facecolor="#0B1829")
-    ax_left.set_xlim(0, 100)
-    ax_left.set_ylim(0, 100)
-    ax_left.axis("off")
+    fig = plt.figure(figsize=(11.9, 4.9), dpi=300, facecolor=ALABASTER)
 
-    round_rect(ax_left, 0, 0, 100, 100, r=2.5, fc="#0B1829", ec="none", zorder=1)
-    ax_left.text(5, 93, "EXTERNAL RETROFIT MECHANISM", color=CYAN, fontsize=11, fontweight="bold")
-    ax_left.text(5, 88.5, "How Flushit actuates legacy valves without replacing plumbing", color=TEXT_MUTED, fontsize=8.4)
+    # Left Card: Mechanical Coupling on Warm Linen
+    ax_l = fig.add_axes([0.01, 0.03, 0.465, 0.94], facecolor=LINEN)
+    ax_l.set_xlim(0, 100)
+    ax_l.set_ylim(0, 100)
+    ax_l.axis("off")
 
-    ax_left.add_patch(Rectangle((6, 28), 6, 52, facecolor="#1E293B", edgecolor="#475569", lw=1.2, zorder=2))
-    ax_left.text(9, 54, "WALL\n(Untouched)", color="#94A3B8", fontsize=7.5, rotation=90, ha="center", va="center", zorder=3)
+    round_rect(ax_l, 0.5, 0.5, 99, 99, r=3.0, fc=LINEN, ec=HAIRLINE, lw=1.1, zorder=1)
+    ax_l.text(5.5, 92.5, "Outside-the-Pipe Attachment", color=ESPRESSO, fontsize=11.5, fontweight="bold", fontfamily=FONT_SERIF)
+    ax_l.text(5.5, 87.5, "Plumbing inside the wall never gets touched", color=TAUPE, fontsize=8.4)
 
-    ax_left.add_patch(Rectangle((12, 62), 34, 7.5, facecolor="#94A3B8", edgecolor="#CBD5E1", lw=1.4, zorder=3))
-    ax_left.add_patch(Rectangle((40, 26), 7.5, 43.5, facecolor="#94A3B8", edgecolor="#CBD5E1", lw=1.4, zorder=3))
-    arrow(ax_left, 15, 65.7, 38, 65.7, color="#38BDF8", lw=2.2, zorder=4)
-    arrow(ax_left, 43.7, 61, 43.7, 30, color="#38BDF8", lw=2.2, zorder=4)
-    ax_left.text(43.7, 23.0, "To Urinal Bowl", color="#38BDF8", fontsize=8.5, fontweight="bold", ha="center")
+    # Wall & Chrome Pipe
+    ax_l.add_patch(Rectangle((6, 26), 6.5, 52, facecolor=SAND, edgecolor="#C7BFB3", lw=1.1, zorder=2))
+    ax_l.text(9.2, 52, "TILED WALL\n(Untouched)", color=TAUPE, fontsize=7.2, rotation=90, ha="center", va="center", zorder=3)
 
-    round_rect(ax_left, 36.5, 58.5, 14.5, 14.5, r=1.5, fc="#CBD5E1", ec="#F8FAFC", lw=1.6, zorder=5)
-    ax_left.text(43.7, 65.7, "Existing\nValve", color="#0F172A", fontsize=8, fontweight="bold", ha="center", va="center", zorder=6)
-    ax_left.add_patch(Rectangle((51, 64.3), 15, 2.8, facecolor="#E2E8F0", edgecolor="#FFFFFF", lw=1, zorder=5))
-    ax_left.add_patch(Circle((66, 65.7), 2.1, facecolor="#F8FAFC", edgecolor="#64748B", lw=1.2, zorder=6))
+    ax_l.add_patch(Rectangle((12.5, 61), 33.5, 7.5, facecolor="#D6D3CD", edgecolor="#A8A29E", lw=1.2, zorder=3))
+    ax_l.add_patch(Rectangle((39.5, 24), 7.5, 44.5, facecolor="#D6D3CD", edgecolor="#A8A29E", lw=1.2, zorder=3))
+    arrow(ax_l, 15, 64.7, 37, 64.7, color=SAGE, lw=2.0, zorder=4)
+    arrow(ax_l, 43.2, 59.5, 43.2, 28, color=SAGE, lw=2.0, zorder=4)
+    ax_l.text(43.2, 20.5, "To Urinal Bowl", color=SAGE, fontsize=8.4, fontweight="bold", ha="center")
 
-    round_rect(ax_left, 23, 59.5, 10, 12.5, r=1.2, fc=CYAN, ec="#ECFEFF", lw=1.5, alpha=0.92, zorder=6)
-    ax_left.text(28, 65.7, "Clamp\nCollar", color="#07111F", fontsize=7.5, fontweight="bold", ha="center", va="center", zorder=7)
+    # Valve & Handle
+    round_rect(ax_l, 36, 57.5, 14.5, 14.5, r=1.5, fc=PAPER, ec="#A8A29E", lw=1.4, zorder=5)
+    ax_l.text(43.2, 64.7, "Existing\nValve", color=ESPRESSO, fontsize=8.0, fontweight="bold", ha="center", va="center", zorder=6)
+    ax_l.add_patch(Rectangle((50.5, 63.3), 15.5, 2.8, facecolor="#E7E5E4", edgecolor="#A8A29E", lw=1.0, zorder=5))
+    ax_l.add_patch(Circle((66, 64.7), 2.1, facecolor=PAPER, edgecolor="#78716C", lw=1.2, zorder=6))
 
-    round_rect(ax_left, 52, 34.5, 42, 23.0, r=2.0, fc="#132A46", ec=CYAN, lw=1.8, zorder=4)
-    ax_left.text(78.5, 54.0, "FLUSHIT POD", color=TEXT_LIGHT, fontsize=8.8, fontweight="bold", ha="center", zorder=5)
-    round_rect(ax_left, 54.0, 44.5, 16.0, 7.0, r=1.0, fc="#1E3A5F", ec=AMBER, lw=1.2, zorder=5)
-    ax_left.text(62.0, 48.0, "Servo / Gear\nMotor", color=AMBER, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=6)
-    round_rect(ax_left, 73.0, 44.5, 18.5, 7.0, r=1.0, fc="#1E3A5F", ec=EMERALD, lw=1.2, zorder=5)
-    ax_left.text(82.2, 48.0, "ESP32 +\nCurrent Sense", color=EMERALD, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=6)
-    round_rect(ax_left, 54.0, 36.8, 37.5, 5.4, r=0.8, fc="#091524", ec=BLUE, lw=1.0, zorder=5)
-    ax_left.text(72.7, 39.5, "ToF Sensor Window | Manual Override", color=BLUE, fontsize=6.5, fontweight="bold", ha="center", va="center", zorder=6)
+    # Clamp collar
+    round_rect(ax_l, 22.5, 58.5, 10, 12.5, r=1.2, fc=SAGE, ec="#485E4A", lw=1.2, zorder=6)
+    ax_l.text(27.5, 64.7, "Clamp\nCollar", color=PAPER, fontsize=7.4, fontweight="bold", ha="center", va="center", zorder=7)
+    ax_l.text(27.5, 76.2, "10-minute clip-on\nno pipe cut", color=SAGE, fontsize=8.0, fontweight="bold", ha="center")
+    arrow(ax_l, 27.5, 73.2, 27.5, 71.2, color=SAGE, lw=1.4)
 
-    ax_left.plot([62.0, 65.5], [51.5, 64.3], color=AMBER, lw=4.0, solid_capstyle="round", zorder=7)
-    ax_left.add_patch(Circle((62.0, 51.5), 1.5, facecolor=AMBER, edgecolor="#FEF3C7", lw=1.0, zorder=8))
-    arrow(ax_left, 68.5, 68.5, 68.5, 61.5, color=AMBER, lw=1.8, rad=-0.3, zorder=8)
-    ax_left.text(73.5, 70.0, "Cam pushes lever\n(or rotates shaft)", color=AMBER, fontsize=7.8, fontweight="bold", zorder=8)
+    # Flushit Pod
+    round_rect(ax_l, 52.5, 34.5, 41.5, 22.0, r=2.0, fc=PAPER, ec=SAGE, lw=1.4, zorder=4)
+    ax_l.text(78.5, 52.8, "FLUSHIT POD", color=ESPRESSO, fontsize=8.6, fontweight="bold", ha="center", zorder=5)
+    round_rect(ax_l, 54.5, 43.2, 16.0, 6.8, r=1.0, fc=TERRA_SOFT, ec=TERRACOTTA, lw=1.1, zorder=5)
+    ax_l.text(62.5, 46.6, "Motor +\nReturn Spring", color=TERRACOTTA, fontsize=6.9, fontweight="bold", ha="center", va="center", zorder=6)
+    round_rect(ax_l, 73.0, 43.2, 18.5, 6.8, r=1.0, fc=SAGE_SOFT, ec=SAGE, lw=1.1, zorder=5)
+    ax_l.text(82.2, 46.6, "ESP32 &\nLoad Sense", color=SAGE, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=6)
+    round_rect(ax_l, 54.5, 36.4, 37.0, 4.8, r=0.8, fc=LINEN, ec=HAIRLINE, lw=0.9, zorder=5)
+    ax_l.text(73.0, 38.8, "Presence Eye  |  Manual Button Still Works", color=TAUPE, fontsize=6.7, fontweight="bold", ha="center", va="center", zorder=6)
 
-    ax_left.text(28, 76.8, "1. Zero Wall Teardown\nClips onto existing pipe neck", color=CYAN, fontsize=8.0, fontweight="bold", ha="center")
-    arrow(ax_left, 28, 74.0, 28, 72.2, color=CYAN, lw=1.4)
+    # Cam link
+    ax_l.plot([62.5, 65.5], [50.0, 63.3], color=TERRACOTTA, lw=3.8, solid_capstyle="round", zorder=7)
+    ax_l.add_patch(Circle((62.5, 50.0), 1.5, facecolor=TERRACOTTA, edgecolor=PAPER, lw=1.0, zorder=8))
+    arrow(ax_l, 68.5, 68.0, 68.5, 61.0, color=TERRACOTTA, lw=1.7, rad=-0.3, zorder=8)
+    ax_l.text(73.8, 69.2, "Arm gently presses\nexisting handle", color=TERRACOTTA, fontsize=7.8, fontweight="bold", zorder=8)
 
-    fund_items = [
-        (5, 6.0, CYAN, "Fail-Safe Closed", "Spring return + current cutoff closes valve if power fails or arm jams."),
-        (5, 14.0, EMERALD, "Manual Override", "External cam leaves handle accessible so users can still press manually."),
-    ]
-    for fx, fy, col, ft, fd in fund_items:
-        ax_left.add_patch(Circle((fx + 1.5, fy + 2.2), 1.3, facecolor=col, zorder=5))
-        ax_left.text(fx + 4.2, fy + 2.4, f"{ft}: ", color=col, fontsize=8.2, fontweight="bold", va="center")
-        ax_left.text(fx + 26.5, fy + 2.4, fd, color=TEXT_LIGHT, fontsize=7.6, va="center")
+    ax_l.text(6.0, 11.8, "Fail-Safe Closed:", color=TERRACOTTA, fontsize=8.2, fontweight="bold")
+    ax_l.text(30.5, 11.8, "Spring shuts valve if battery dies—never floods.", color=ESPRESSO, fontsize=7.8)
+    ax_l.text(6.0, 5.5, "Manual Backup:", color=SAGE, fontsize=8.2, fontweight="bold")
+    ax_l.text(30.5, 5.5, "Anyone can still press the handle by hand.", color=ESPRESSO, fontsize=7.8)
 
-    ax_right = fig.add_axes([0.505, 0.03, 0.48, 0.94], facecolor="#FFFFFF")
-    ax_right.set_xlim(0, 16)
-    ax_right.set_ylim(-0.45, 4.4)
-    ax_right.axis("off")
+    # Right Card: Timing & T_open Waveform
+    ax_r = fig.add_axes([0.505, 0.03, 0.485, 0.94], facecolor=PAPER)
+    ax_r.set_xlim(0, 16)
+    ax_r.set_ylim(-0.45, 4.35)
+    ax_r.axis("off")
+    round_rect(ax_r, 0.05, -0.4, 15.9, 4.7, r=0.35, fc=PAPER, ec=HAIRLINE, lw=1.1, zorder=0)
 
-    ax_right.text(0.2, 4.18, "SENSING LOGIC & FLUSH OPEN TIME (T_open)", color="#0F172A", fontsize=11, fontweight="bold")
-    ax_right.text(0.2, 3.92, "Why ToF distance + dwell filtering eliminates false walk-by flushes", color="#475569", fontsize=8.4)
+    ax_r.text(0.6, 3.98, "Presence Logic & Flush Open Time", color=ESPRESSO, fontsize=11.5, fontweight="bold", fontfamily=FONT_SERIF)
+    ax_r.text(0.6, 3.70, "How ToF distance sensing avoids false walk-by flushes", color=TAUPE, fontsize=8.4)
 
-    t = np.linspace(0, 15.5, 500)
+    t = np.linspace(0.4, 15.4, 500)
     presence = np.zeros_like(t)
-    presence[(t >= 1.0) & (t <= 1.8)] = 1.0
+    presence[(t >= 1.2) & (t <= 2.0)] = 1.0
     presence[(t >= 3.8) & (t <= 8.8)] = 1.0
 
-    ax_right.axvspan(0.8, 2.0, ymin=0.19, ymax=0.77, color="#FEE2E2", alpha=0.55)
-    ax_right.axvspan(3.8, 8.8, ymin=0.19, ymax=0.77, color="#E0F2FE", alpha=0.7)
-    ax_right.axvspan(8.8, 10.6, ymin=0.19, ymax=0.77, color="#FEF3C7", alpha=0.75)
-    ax_right.axvspan(10.6, 13.4, ymin=0.19, ymax=0.77, color="#D1FAE5", alpha=0.8)
+    ax_r.axvspan(1.0, 2.2, ymin=0.20, ymax=0.75, color=TERRA_SOFT, alpha=0.95, zorder=1)
+    ax_r.axvspan(3.8, 8.8, ymin=0.20, ymax=0.75, color=SAGE_SOFT, alpha=0.8, zorder=1)
+    ax_r.axvspan(8.8, 10.6, ymin=0.20, ymax=0.75, color=LINEN, alpha=0.95, zorder=1)
+    ax_r.axvspan(10.6, 13.4, ymin=0.20, ymax=0.75, color="#DFE9DF", alpha=0.85, zorder=1)
 
-    ax_right.text(0.2, 3.55, "ToF Presence Signal", color="#0369A1", fontsize=8.8, fontweight="bold")
-    ax_right.plot(t, 2.48 + 0.68 * presence, color="#0284C7", lw=2.3)
-    ax_right.text(1.4, 3.22, "Walk-by (0.8s)\nIGNORED", color="#DC2626", fontsize=7.3, fontweight="bold", ha="center", va="bottom")
-    ax_right.text(6.3, 3.22, "Valid Dwell (>3s)\nARMED", color="#0369A1", fontsize=8.0, fontweight="bold", ha="center", va="bottom")
+    ax_r.text(0.6, 3.35, "Someone Standing in Front (ToF Laser)", color=SAGE, fontsize=8.5, fontweight="bold")
+    ax_r.plot(t, 2.38 + 0.65 * presence, color=SAGE, lw=2.2, zorder=3)
+    ax_r.text(1.6, 3.08, "Walk-by (0.8s)\nIgnored", color=TERRACOTTA, fontsize=7.4, fontweight="bold", ha="center")
+    ax_r.text(6.3, 3.08, "Real Visit (>3s)\nArmed", color=SAGE, fontsize=7.9, fontweight="bold", ha="center")
 
     valve = np.zeros_like(t)
     m1 = (t >= 10.6) & (t < 11.0)
@@ -240,213 +247,223 @@ def make_mechanism_diagram():
     m3 = (t > 12.9) & (t <= 13.3)
     valve[m3] = 1.0 - (t[m3] - 12.9) / 0.4
 
-    ax_right.fill_between(t, 0.98, 0.98 + 0.88 * valve, color=EMERALD, alpha=0.25)
-    ax_right.plot(t, 0.98 + 0.88 * valve, color="#059669", lw=2.5)
-    ax_right.text(0.2, 2.02, "Valve Opening & Water Flow", color="#047857", fontsize=8.8, fontweight="bold")
+    ax_r.fill_between(t, 0.96, 0.96 + 0.85 * valve, color=TERRACOTTA, alpha=0.18, zorder=2)
+    ax_r.plot(t, 0.96 + 0.85 * valve, color=TERRACOTTA, lw=2.4, zorder=3)
+    ax_r.text(0.6, 1.96, "Valve Open Cycle & Water Flow", color=TERRACOTTA, fontsize=8.5, fontweight="bold")
 
-    ax_right.annotate("", xy=(10.6, 1.98), xytext=(13.3, 1.98),
-                      arrowprops=dict(arrowstyle="<->", color="#0F172A", lw=1.6))
-    ax_right.text(11.95, 2.08, "T_open (e.g. 2.3s)", color="#0F172A", fontsize=8.3, fontweight="bold", ha="center")
-    ax_right.text(9.7, 1.42, "2s Clear\nDelay", color="#B45309", fontsize=7.7, fontweight="bold", ha="center")
-    ax_right.text(11.95, 1.34, "V = Q x T_open\n(e.g. 1.4 L)", color="#065F46", fontsize=7.8, fontweight="bold", ha="center")
-    ax_right.text(14.5, 1.38, "Cooldown\n& Flash Log", color="#475569", fontsize=7.6, fontweight="bold", ha="center")
+    ax_r.annotate("", xy=(10.6, 1.92), xytext=(13.3, 1.92),
+                  arrowprops=dict(arrowstyle="<->", color=ESPRESSO, lw=1.5))
+    ax_r.text(11.95, 2.02, "T_open (2.3s)", color=ESPRESSO, fontsize=8.2, fontweight="bold", ha="center")
+    ax_r.text(9.7, 1.38, "2s Exit\nWait", color=TAUPE, fontsize=7.6, fontweight="bold", ha="center")
+    ax_r.text(11.95, 1.32, "V = Q x T_open\n(1.4 L)", color=TERRACOTTA, fontsize=6.9, fontweight="bold", ha="center")
+    ax_r.text(14.4, 1.36, "Saved\nto Log", color=TAUPE, fontsize=7.4, fontweight="bold", ha="center")
 
-    ax_right.plot([0.2, 15.5], [0.72, 0.72], color="#94A3B8", lw=1.2)
+    ax_r.plot([0.5, 15.4], [0.70, 0.70], color=HAIRLINE, lw=1.2)
     for sec in [0, 2, 4, 6, 8, 10, 12, 14]:
-        ax_right.plot([sec + 0.2, sec + 0.2], [0.67, 0.77], color="#64748B", lw=1.0)
-        ax_right.text(sec + 0.2, 0.50, f"{sec}s", color="#475569", fontsize=7.5, ha="center")
+        ax_r.plot([sec + 0.5, sec + 0.5], [0.65, 0.75], color=TAUPE, lw=0.9)
+        ax_r.text(sec + 0.5, 0.48, f"{sec}s", color=TAUPE, fontsize=7.3, ha="center")
 
-    round_rect(ax_right, 0.15, -0.35, 15.6, 0.72, r=0.15, fc="#EFF6FF", ec="#BFDBFE", lw=1.0)
-    ax_right.text(0.45, 0.01,
-                  "Why ToF > IR/PIR: Measures exact centimeter zone (30–90 cm) directly in front\nof the urinal; unaffected by warm air, restroom steam, or hallway foot traffic.",
-                  color="#1E3A8A", fontsize=7.9, fontweight="bold", va="center")
+    round_rect(ax_r, 0.55, -0.26, 14.9, 0.62, r=0.14, fc=LINEN, ec=HAIRLINE, lw=0.8)
+    ax_r.text(0.85, 0.05,
+              "Why laser ToF beats standard motion sensors: checks exact distance (30–90 cm) in front\nof the bowl, so warm air, steam, and people walking by in the hallway never trigger it.",
+              color=ESPRESSO, fontsize=7.7, va="center")
 
-    fig.savefig(os.path.join(OUT_DIR, "diag_mechanism_fundamentals.png"), dpi=300, facecolor="#F8FAFC")
+    fig.savefig(os.path.join(OUT_DIR, "diag_mechanism_fundamentals.png"), dpi=300, facecolor=ALABASTER)
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# 3. MOBILE APP 4-STEP HUMAN STORYBOARD (Slide 6)
+# ---------------------------------------------------------------------------
 def make_mobile_flow_diagram():
-    fig = plt.figure(figsize=(12.5, 5.55), dpi=300, facecolor="#F8FAFC")
-    ax = fig.add_axes([0, 0, 1, 1], facecolor="#F8FAFC")
+    fig = plt.figure(figsize=(11.9, 4.85), dpi=300, facecolor=ALABASTER)
+    ax = fig.add_axes([0, 0, 1, 1], facecolor=ALABASTER)
     ax.set_xlim(0, 100)
-    ax.set_ylim(0, 55.5)
+    ax.set_ylim(0, 48.5)
     ax.axis("off")
 
     phones = [
-        (3.5, "01 · Camera Valve Scan", CYAN, "Point iQOO 16 at urinal valve"),
-        (27.8, "02 · BLE Calibrate & Test", BLUE, "Set Before/After & T_open"),
-        (52.1, "03 · Walk-By BLE Sync", EMERALD, "Zero Wi-Fi offline log pull"),
-        (76.4, "04 · Leak AI & Copilot", "#8B5CF6", "Acoustic check + local LLM"),
+        (3.0, "1. Scan the Valve", "Camera frames valve & tilt"),
+        (27.5, "2. Before & After", "Installer sets flush volume"),
+        (52.0, "3. Walk-By Sync", "Pulls offline counts via BLE"),
+        (76.5, "4. Listen & Ask", "Leak check + local summary"),
     ]
 
-    for idx, (px, step_title, accent, subtitle) in enumerate(phones):
-        pw, ph = 20.0, 42.5
-        py = 5.0
-        ax.text(px + pw / 2, 52.3, step_title, color="#0F172A", fontsize=10.0, fontweight="bold", ha="center")
-        ax.text(px + pw / 2, 49.5, subtitle, color="#475569", fontsize=8.0, ha="center")
+    for idx, (px, step_title, subtitle) in enumerate(phones):
+        pw, ph = 20.5, 38.0
+        py = 2.0
+        ax.text(px + pw / 2, 45.2, step_title, color=ESPRESSO, fontsize=10.5, fontweight="bold", ha="center", fontfamily=FONT_SERIF)
+        ax.text(px + pw / 2, 42.3, subtitle, color=TAUPE, fontsize=8.0, ha="center")
 
-        round_rect(ax, px, py, pw, ph, r=2.0, fc="#09111E", ec="#334155", lw=1.8, zorder=2)
-        round_rect(ax, px + 0.85, py + 1.0, pw - 1.7, ph - 2.0, r=1.4, fc="#0F1D32", ec="none", zorder=3)
-        ax.add_patch(Circle((px + pw / 2, py + ph - 2.1), 0.42, facecolor="#1E293B", zorder=5))
-        ax.text(px + 2.0, py + ph - 2.5, "9:41", color=TEXT_LIGHT, fontsize=6.8, fontweight="bold", zorder=5)
-        ax.text(px + pw - 3.2, py + ph - 2.5, "BLE", color=EMERALD, fontsize=6.6, ha="right", fontweight="bold", zorder=5)
-        ax.add_patch(Circle((px + pw - 2.3, py + ph - 2.2), 0.35, facecolor=EMERALD, zorder=5))
+        # Warm Charcoal Phone Bezel + Alabaster UI Screen (NO dark blue/neon!)
+        round_rect(ax, px, py, pw, ph, r=2.0, fc=ESPRESSO, ec="#3F3A3B", lw=1.4, zorder=2)
+        round_rect(ax, px + 0.8, py + 0.9, pw - 1.6, ph - 1.8, r=1.4, fc=ALABASTER, ec="none", zorder=3)
+        ax.add_patch(Circle((px + pw / 2, py + ph - 1.9), 0.38, facecolor="#57534E", zorder=5))
+        ax.text(px + 2.0, py + ph - 2.3, "9:41", color=ESPRESSO, fontsize=6.8, fontweight="bold", zorder=5)
+        ax.text(px + pw - 3.0, py + ph - 2.3, "BLE", color=SAGE, fontsize=6.5, ha="right", fontweight="bold", zorder=5)
+        ax.add_patch(Circle((px + pw - 2.1, py + ph - 2.0), 0.33, facecolor=SAGE, zorder=5))
 
         if idx == 0:
-            round_rect(ax, px + 1.8, py + 14.5, pw - 3.6, 22.0, r=1.0, fc="#091524", ec="#1E3A5F", lw=1.0, zorder=4)
-            ax.add_patch(Rectangle((px + 8.5, py + 19.0), 3.0, 12.0, facecolor="#475569", zorder=5))
-            ax.add_patch(Rectangle((px + 11.0, py + 24.5), 5.0, 1.5, facecolor="#94A3B8", zorder=5))
-            round_rect(ax, px + 5.0, py + 18.0, 11.5, 13.5, r=0.6, fc="none", ec=CYAN, lw=1.8, zorder=6)
-            ax.text(px + 10.7, py + 32.7, "Lever Valve · 97%", color=CYAN, fontsize=7.0, fontweight="bold", ha="center", zorder=6)
-            ax.text(px + 10.7, py + 16.0, "Tilt: 1.2° · Bracket OK", color=EMERALD, fontsize=7.0, fontweight="bold", ha="center", zorder=6)
-            ax.text(px + 2.2, py + 11.2, "Recommended Profile:", color=TEXT_MUTED, fontsize=7.0, zorder=5)
-            ax.text(px + 2.2, py + 8.8, "Stroke 28° · T_open 2.2s", color=TEXT_LIGHT, fontsize=7.8, fontweight="bold", zorder=5)
-            round_rect(ax, px + 2.2, py + 2.8, pw - 4.4, 4.2, r=0.8, fc=CYAN, ec="none", zorder=5)
-            ax.text(px + pw / 2, py + 4.9, "Push Calibration >", color="#07111F", fontsize=7.8, fontweight="bold", ha="center", va="center", zorder=6)
+            round_rect(ax, px + 1.6, py + 12.5, pw - 3.2, 20.0, r=1.0, fc=LINEN, ec=HAIRLINE, lw=0.9, zorder=4)
+            ax.add_patch(Rectangle((px + 8.6, py + 16.5), 2.8, 11.0, facecolor="#A8A29E", zorder=5))
+            ax.add_patch(Rectangle((px + 10.9, py + 21.5), 4.8, 1.4, facecolor="#78716C", zorder=5))
+            round_rect(ax, px + 5.0, py + 15.5, 11.4, 12.6, r=0.7, fc="none", ec=SAGE, lw=1.8, zorder=6)
+            ax.text(px + 10.7, py + 29.4, "Lever Handle · 97%", color=SAGE, fontsize=7.0, fontweight="bold", ha="center", zorder=6)
+            ax.text(px + 10.7, py + 13.7, "Clamp tilt: 1.2° (Good)", color=ESPRESSO, fontsize=6.9, ha="center", zorder=6)
+            ax.text(px + 2.1, py + 9.2, "Suggested flush open:", color=TAUPE, fontsize=6.9, zorder=5)
+            ax.text(px + 2.1, py + 7.1, "T_open = 2.2 seconds", color=ESPRESSO, fontsize=7.6, fontweight="bold", zorder=5)
+            round_rect(ax, px + 2.0, py + 2.3, pw - 4.0, 3.6, r=0.8, fc=SAGE, ec="none", zorder=5)
+            ax.text(px + pw / 2, py + 4.1, "Send to Pod", color=PAPER, fontsize=7.6, fontweight="bold", ha="center", va="center", zorder=6)
 
         elif idx == 1:
-            ax.text(px + 2.2, py + 36.2, "Unit: Block B · U-01", color=BLUE, fontsize=7.8, fontweight="bold", zorder=5)
-            round_rect(ax, px + 2.0, py + 26.5, pw - 4.0, 8.2, r=0.8, fc="#162944", ec="#28476E", lw=1.0, zorder=4)
-            ax.text(px + 3.0, py + 32.2, "BEFORE (Classic)", color=TEXT_MUTED, fontsize=6.7, zorder=5)
-            ax.text(px + 3.0, py + 28.4, "3.20 L / flush", color=CORAL, fontsize=10.2, fontweight="bold", zorder=5)
+            ax.text(px + 2.1, py + 32.0, "Block B · Urinal 1", color=ESPRESSO, fontsize=7.8, fontweight="bold", zorder=5)
+            round_rect(ax, px + 1.8, py + 23.0, pw - 3.6, 7.2, r=0.8, fc=TERRA_SOFT, ec="#F0C7B8", lw=0.9, zorder=4)
+            ax.text(px + 2.8, py + 28.0, "BEFORE (Classic)", color=TAUPE, fontsize=6.5, zorder=5)
+            ax.text(px + 2.8, py + 24.6, "3.20 L / flush", color=TERRACOTTA, fontsize=9.8, fontweight="bold", zorder=5)
 
-            round_rect(ax, px + 2.0, py + 16.8, pw - 4.0, 8.2, r=0.8, fc="#162944", ec=EMERALD, lw=1.1, zorder=4)
-            ax.text(px + 3.0, py + 22.5, "AFTER (Flushit T_open)", color=TEXT_MUTED, fontsize=6.7, zorder=5)
-            ax.text(px + 3.0, py + 18.7, "1.40 L / flush (2.2s)", color=EMERALD, fontsize=9.8, fontweight="bold", zorder=5)
+            round_rect(ax, px + 1.8, py + 14.5, pw - 3.6, 7.2, r=0.8, fc=SAGE_SOFT, ec="#C9D6C9", lw=0.9, zorder=4)
+            ax.text(px + 2.8, py + 19.5, "AFTER (Flushit)", color=TAUPE, fontsize=6.5, zorder=5)
+            ax.text(px + 2.8, py + 16.1, "1.40 L / flush", color=SAGE, fontsize=9.8, fontweight="bold", zorder=5)
 
-            ax.text(px + pw / 2, py + 12.6, "Saving 1.80 L per use (56%)", color=CYAN, fontsize=8.0, fontweight="bold", ha="center", zorder=5)
-            ax.plot([px + 2.6, px + pw - 2.6], [py + 9.2, py + 9.2], color="#334155", lw=3.0, zorder=5)
-            ax.plot([px + 2.6, px + 11.5], [py + 9.2, py + 9.2], color=BLUE, lw=3.0, zorder=6)
-            ax.add_patch(Circle((px + 11.5, py + 9.2), 1.0, facecolor=TEXT_LIGHT, zorder=7))
-            round_rect(ax, px + 2.2, py + 2.8, pw - 4.4, 4.2, r=0.8, fc=BLUE, ec="none", zorder=5)
-            ax.text(px + pw / 2, py + 4.9, "Run 1 Test Flush", color="#07111F", fontsize=7.8, fontweight="bold", ha="center", va="center", zorder=6)
+            ax.text(px + pw / 2, py + 10.7, "Saves 1.80 L every flush", color=TERRACOTTA, fontsize=7.6, fontweight="bold", ha="center", zorder=5)
+            ax.plot([px + 2.6, px + pw - 2.6], [py + 7.9, py + 7.9], color=SAND, lw=3.0, zorder=5)
+            ax.plot([px + 2.6, px + 11.2], [py + 7.9, py + 7.9], color=SAGE, lw=3.0, zorder=6)
+            ax.add_patch(Circle((px + 11.2, py + 7.9), 0.9, facecolor=ESPRESSO, zorder=7))
+            round_rect(ax, px + 2.0, py + 2.3, pw - 4.0, 3.6, r=0.8, fc=ESPRESSO, ec="none", zorder=5)
+            ax.text(px + pw / 2, py + 4.1, "Test 1 Flush", color=PAPER, fontsize=7.6, fontweight="bold", ha="center", va="center", zorder=6)
 
         elif idx == 2:
-            ax.text(px + 2.2, py + 36.2, "Restroom Block B", color=TEXT_LIGHT, fontsize=8.2, fontweight="bold", zorder=5)
-            round_rect(ax, px + 2.0, py + 25.5, pw - 4.0, 9.2, r=0.9, fc="#0B332C", ec=EMERALD, lw=1.2, zorder=4)
-            ax.text(px + 3.0, py + 32.0, "WATER SAVED (THIS WEEK)", color="#A7F3D0", fontsize=6.6, zorder=5)
-            ax.text(px + 3.0, py + 27.6, "741.6 L", color=EMERALD, fontsize=13.5, fontweight="bold", zorder=5)
-            ax.text(px + pw - 3.0, py + 28.0, "412 uses", color=TEXT_LIGHT, fontsize=7.4, ha="right", zorder=5)
+            ax.text(px + 2.1, py + 32.0, "Washroom Block B", color=ESPRESSO, fontsize=8.0, fontweight="bold", zorder=5)
+            round_rect(ax, px + 1.8, py + 22.0, pw - 3.6, 8.2, r=0.9, fc=TERRA_SOFT, ec="#F0C7B8", lw=1.0, zorder=4)
+            ax.text(px + 2.8, py + 27.9, "SAVED THIS WEEK", color=TAUPE, fontsize=6.5, zorder=5)
+            ax.text(px + 2.8, py + 23.9, "741.6 L", color=TERRACOTTA, fontsize=13.0, fontweight="bold", zorder=5)
+            ax.text(px + pw - 2.8, py + 24.3, "412 uses", color=ESPRESSO, fontsize=7.2, ha="right", zorder=5)
 
-            units = [
-                ("U-01", "OK · 1.4L", EMERALD, 20.5),
-                ("U-02", "OK · 1.4L", EMERALD, 15.2),
-                ("U-03", "Slow close +22%", AMBER, 9.9),
-            ]
-            for uname, ustat, ucol, uy in units:
-                round_rect(ax, px + 2.0, py + uy, pw - 4.0, 4.3, r=0.6, fc="#152842", ec="none", zorder=4)
-                ax.text(px + 3.0, py + uy + 2.1, uname, color=TEXT_LIGHT, fontsize=7.6, fontweight="bold", va="center", zorder=5)
-                ax.text(px + pw - 3.0, py + uy + 2.1, ustat, color=ucol, fontsize=7.0, fontweight="bold", ha="right", va="center", zorder=5)
+            for uname, ustat, ucol, uy in [
+                ("Urinal 1", "Sealed · 1.4L", SAGE, 17.0),
+                ("Urinal 2", "Sealed · 1.4L", SAGE, 12.2),
+                ("Urinal 3", "Slow close", TERRACOTTA, 7.4),
+            ]:
+                round_rect(ax, px + 1.8, py + uy, pw - 3.6, 4.0, r=0.6, fc=LINEN, ec=HAIRLINE, lw=0.8, zorder=4)
+                ax.text(px + 2.8, py + uy + 2.0, uname, color=ESPRESSO, fontsize=7.4, fontweight="bold", va="center", zorder=5)
+                ax.text(px + pw - 2.8, py + uy + 2.0, ustat, color=ucol, fontsize=6.9, fontweight="bold", ha="right", va="center", zorder=5)
 
-            ax.text(px + pw / 2, py + 5.2, "Synced 412 offline logs via\nBLE in 1.4s (zero Wi-Fi)", color=CYAN, fontsize=7.1, ha="center", va="center", zorder=5)
+            ax.text(px + pw / 2, py + 4.2, "Synced 412 logs in 1.4s\nwith zero Wi-Fi", color=SAGE, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=5)
 
         else:
-            ax.text(px + 2.2, py + 36.2, "AI Diagnostics & Copilot", color="#C4B5FD", fontsize=8.0, fontweight="bold", zorder=5)
-            round_rect(ax, px + 2.0, py + 26.8, pw - 4.0, 8.0, r=0.8, fc="#162944", ec="#4C1D95", lw=1.1, zorder=4)
-            ax.text(px + 3.0, py + 32.6, "5s Acoustic Leak Check", color=TEXT_LIGHT, fontsize=7.2, fontweight="bold", zorder=5)
-            xs = np.linspace(px + 3.2, px + pw - 3.2, 16)
-            heights = [1.0, 1.4, 2.2, 1.6, 0.9, 1.3, 2.8, 1.8, 1.1, 0.8, 1.5, 2.0, 1.2, 0.9, 1.1, 0.7]
+            ax.text(px + 2.1, py + 32.0, "Leak Check & Notes", color=ESPRESSO, fontsize=7.8, fontweight="bold", zorder=5)
+            round_rect(ax, px + 1.8, py + 23.2, pw - 3.6, 7.2, r=0.8, fc=SAGE_SOFT, ec="#C9D6C9", lw=0.9, zorder=4)
+            ax.text(px + 2.8, py + 28.4, "5s Mic Check", color=ESPRESSO, fontsize=7.0, fontweight="bold", zorder=5)
+            xs = np.linspace(px + 3.0, px + pw - 3.0, 15)
+            heights = [0.9, 1.3, 2.0, 1.4, 0.8, 1.2, 2.5, 1.6, 1.0, 0.7, 1.4, 1.8, 1.1, 0.8, 0.9]
             for bx, bh in zip(xs, heights):
-                ax.add_patch(Rectangle((bx, py + 28.2), 0.55, bh, facecolor=CYAN, zorder=5))
-            ax.text(px + pw - 2.8, py + 32.6, "SEALED", color=EMERALD, fontsize=6.8, fontweight="bold", ha="right", zorder=5)
+                ax.add_patch(Rectangle((bx, py + 24.4), 0.55, bh, facecolor=SAGE, zorder=5))
+            ax.text(px + pw - 2.6, py + 28.4, "SEALED", color=SAGE, fontsize=6.7, fontweight="bold", ha="right", zorder=5)
 
-            round_rect(ax, px + 2.0, py + 9.2, pw - 4.0, 16.0, r=0.9, fc="#1D1B3A", ec="#7C3AED", lw=1.1, zorder=4)
-            ax.text(px + 3.0, py + 22.8, "ON-DEVICE LLM SUMMARY", color="#C4B5FD", fontsize=6.6, fontweight="bold", zorder=5)
-            ax.text(px + 3.0, py + 20.4,
-                    "Block B saved 741.6 L\n(56.3% below 3.2 L\nbaseline).\n\nAlert: Inspect U-03 seal\nwithin 3 days.",
-                    color=TEXT_LIGHT, fontsize=7.1, va="top", zorder=5)
+            round_rect(ax, px + 1.8, py + 7.6, pw - 3.6, 14.2, r=0.9, fc=LINEN, ec=HAIRLINE, lw=0.9, zorder=4)
+            ax.text(px + 2.8, py + 19.6, "DAILY SUMMARY", color=SAGE, fontsize=6.5, fontweight="bold", zorder=5)
+            ax.text(px + 2.8, py + 17.5,
+                    "Block B saved 741.6 L\n(56% below classic).\n\nNote: Check Urinal 3\nwasher this week.",
+                    color=ESPRESSO, fontsize=7.0, va="top", zorder=5)
 
-            round_rect(ax, px + 2.0, py + 2.8, pw - 4.0, 4.4, r=1.0, fc="#2E1065", ec="#8B5CF6", lw=1.0, zorder=4)
-            ax.text(px + pw / 2, py + 5.0, "VOICE  Ask AI (EN / HI)", color="#DDD6FE", fontsize=7.2, fontweight="bold", ha="center", va="center", zorder=5)
+            round_rect(ax, px + 2.0, py + 2.3, pw - 4.0, 3.6, r=0.8, fc=LINEN, ec=SAGE, lw=1.0, zorder=4)
+            ax.text(px + pw / 2, py + 4.1, "Ask in English / Hindi", color=ESPRESSO, fontsize=7.0, fontweight="bold", ha="center", va="center", zorder=5)
 
         if idx < 3:
-            arrow(ax, px + pw + 0.5, 26.5, px + pw + 3.8, 26.5, color="#0284C7", lw=2.2, zorder=6)
+            arrow(ax, px + pw + 0.5, 21.0, px + pw + 3.6, 21.0, color=SAGE, lw=1.9, zorder=6)
 
-    fig.savefig(os.path.join(OUT_DIR, "diag_mobile_flow.png"), dpi=300, facecolor="#F8FAFC")
+    fig.savefig(os.path.join(OUT_DIR, "diag_mobile_flow.png"), dpi=300, facecolor=ALABASTER)
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# 4. WATER SAVED COMPARISON CHART (Slide 7)
+# ---------------------------------------------------------------------------
 def make_water_savings_chart():
-    fig = plt.figure(figsize=(6.3, 5.4), dpi=300, facecolor="#FFFFFF")
-    ax = fig.add_axes([0.14, 0.20, 0.82, 0.66], facecolor="#FFFFFF")
+    fig = plt.figure(figsize=(6.0, 4.75), dpi=300, facecolor=PAPER)
+    ax = fig.add_axes([0.14, 0.21, 0.81, 0.63], facecolor=PAPER)
 
-    labels = ["Timed Auto-Flush\n(15-min empty cycles)", "Classic Manual\n(3.2 L/use)", "Flushit Retrofit\n(1.4 L/use calibrated)"]
+    labels = ["Timed Flusher\n(empty cycles)", "Classic Manual\n(3.2 L / flush)", "Flushit Retrofit\n(1.4 L / flush)"]
     monthly_liters = [28800, 19200, 8400]
-    colors = ["#94A3B8", "#FB7185", "#10B981"]
+    colors = ["#C4BDB3", "#8E867D", SAGE]
 
-    bars = ax.bar(labels, monthly_liters, width=0.48, color=colors, edgecolor="none", zorder=3)
-    ax.grid(axis="y", color="#E2E8F0", linestyle="--", linewidth=0.9, zorder=0)
+    bars = ax.bar(labels, monthly_liters, width=0.46, color=colors, edgecolor="none", zorder=3)
+    ax.grid(axis="y", color="#EAE5DC", linestyle="--", linewidth=0.9, zorder=0)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color("#CBD5E1")
-    ax.spines["bottom"].set_color("#CBD5E1")
+    ax.spines["left"].set_color(HAIRLINE)
+    ax.spines["bottom"].set_color(HAIRLINE)
     ax.set_xlim(-0.5, 2.65)
-    ax.set_ylim(0, 34500)
-    ax.set_ylabel("Monthly Water Usage (Liters)", color="#334155", fontsize=9.5, fontweight="bold")
-    ax.tick_params(axis="x", labelsize=8.3, colors="#0F172A")
-    ax.tick_params(axis="y", labelsize=8.5, colors="#475569")
+    ax.set_ylim(0, 34000)
+    ax.set_ylabel("Monthly Water Used (Liters)", color=TAUPE, fontsize=9.0, fontweight="bold")
+    ax.tick_params(axis="x", labelsize=8.3, colors=ESPRESSO)
+    ax.tick_params(axis="y", labelsize=8.3, colors=TAUPE)
 
-    for bar, val in zip(bars, monthly_liters):
-        ax.text(bar.get_x() + bar.get_width() / 2, val + 650, f"{val:,} L/mo",
-                ha="center", va="bottom", fontsize=9.3, fontweight="bold", color="#0F172A")
+    for idx_b, (bar, val) in enumerate(zip(bars, monthly_liters)):
+        col_txt = SAGE if idx_b == 2 else ESPRESSO
+        ax.text(bar.get_x() + bar.get_width() / 2, val + 650, f"{val:,} L",
+                ha="center", va="bottom", fontsize=9.2, fontweight="bold", color=col_txt)
 
-    ax.plot([1.24, 2.38], [19200, 19200], color="#0284C7", ls=":", lw=1.3, zorder=2)
-    ax.plot([2.24, 2.38], [8400, 8400], color="#0284C7", ls=":", lw=1.3, zorder=2)
+    ax.plot([1.23, 2.38], [19200, 19200], color=TERRACOTTA, ls=":", lw=1.4, zorder=2)
+    ax.plot([2.23, 2.38], [8400, 8400], color=TERRACOTTA, ls=":", lw=1.4, zorder=2)
     ax.annotate("", xy=(2.36, 19200), xytext=(2.36, 8400),
-                arrowprops=dict(arrowstyle="<->", color="#0284C7", lw=2.0))
-    ax.text(1.70, 24500, "10,800 L saved/mo\nvs. Manual (56% less)\n\n20,400 L saved/mo\nvs. Timed (71% less)",
-            fontsize=8.5, fontweight="bold", color="#0369A1", ha="center",
-            bbox=dict(boxstyle="round,pad=0.45", facecolor="#E0F2FE", edgecolor="#7DD3FC", lw=1.0))
+                arrowprops=dict(arrowstyle="<->", color=TERRACOTTA, lw=2.0))
+    ax.text(1.70, 24600, "10,800 L saved / mo\nvs. Manual (56% less)\n\n20,400 L saved / mo\nvs. Timed (71% less)",
+            fontsize=8.3, fontweight="bold", color=TERRACOTTA, ha="center",
+            bbox=dict(boxstyle="round,pad=0.45", facecolor=TERRA_SOFT, edgecolor="#F0C7B8", lw=0.9))
 
-    fig.text(0.14, 0.92, "Monthly Water Consumption (10-Urinal Commercial Site)",
-             fontsize=11.3, fontweight="bold", color="#0F172A")
-    fig.text(0.14, 0.875, "Modeled at 200 total uses/day across 10 urinals (30 days) · Excludes leak-loss savings",
-             fontsize=7.9, color="#64748B")
-    fig.text(0.14, 0.035,
-             "Assumption basis: Timed = 4 flushes/hr x 24h x 1.0 L/cycle (96 L/day/unit);\nClassic Manual = 3.2 L/use; Flushit Calibrated = 1.4 L/use (20 uses/urinal/day).",
-             fontsize=7.2, color="#64748B")
+    fig.text(0.14, 0.915, "Monthly Water Use (10-Urinal Restroom)",
+             fontsize=11.8, fontweight="bold", color=ESPRESSO, fontfamily=FONT_SERIF)
+    fig.text(0.14, 0.868, "Modeled at 200 total visits/day across 10 urinals (30 days)",
+             fontsize=8.0, color=TAUPE)
+    fig.text(0.14, 0.038,
+             "Basis: Timed = 96 L/day/unit empty cycles; Manual = 3.2 L/visit; Flushit = 1.4 L/visit.",
+             fontsize=7.3, color=TAUPE)
 
-    fig.savefig(os.path.join(OUT_DIR, "diag_water_savings.png"), dpi=300, facecolor="#FFFFFF")
+    fig.savefig(os.path.join(OUT_DIR, "diag_water_savings.png"), dpi=300, facecolor=PAPER)
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# 5. PAYBACK & EVERYDAY ECONOMICS CHART (Slide 9)
+# ---------------------------------------------------------------------------
 def make_economics_chart():
-    fig = plt.figure(figsize=(6.2, 4.9), dpi=300, facecolor=BG_DARK)
-    ax = fig.add_axes([0.15, 0.18, 0.80, 0.67], facecolor=BG_DARK)
+    fig = plt.figure(figsize=(6.0, 4.6), dpi=300, facecolor=PAPER)
+    ax = fig.add_axes([0.15, 0.19, 0.79, 0.64], facecolor=PAPER)
 
     months = np.arange(0, 13)
     kit_cost = np.full_like(months, 35000, dtype=float)
     cum_savings = months * 5500.0
 
-    ax.plot(months, kit_cost / 1000.0, color=AMBER, lw=2.3, ls="--", label="10-Unit Flushit Retrofit CapEx (~₹35k)")
-    ax.plot(months, cum_savings / 1000.0, color=EMERALD, lw=3.0, label="Cumulative Water + Maint. Savings (~₹5.5k/mo)")
+    ax.plot(months, kit_cost / 1000.0, color=TAUPE, lw=2.0, ls="--", label="10-Unit Retrofit Cost (~₹35k)")
+    ax.plot(months, cum_savings / 1000.0, color=SAGE, lw=2.8, label="Cumulative Water + Maint. Savings")
     ax.fill_between(months, kit_cost / 1000.0, cum_savings / 1000.0,
-                    where=(cum_savings >= kit_cost), color=EMERALD, alpha=0.22)
+                    where=(cum_savings >= kit_cost), color=SAGE, alpha=0.16)
 
     be_m = 35000 / 5500
-    ax.scatter([be_m], [35.0], color=CYAN, s=75, zorder=6)
-    ax.annotate("Break-even\n~6.4 Months", xy=(be_m, 35.0), xytext=(7.2, 22.0),
-                color=CYAN, fontsize=8.8, fontweight="bold",
-                arrowprops=dict(arrowstyle="->", color=CYAN, lw=1.5))
+    ax.scatter([be_m], [35.0], color=TERRACOTTA, s=80, zorder=6)
+    ax.annotate("Pays back in\n~6.4 Months", xy=(be_m, 35.0), xytext=(7.2, 20.5),
+                color=TERRACOTTA, fontsize=8.8, fontweight="bold",
+                arrowprops=dict(arrowstyle="->", color=TERRACOTTA, lw=1.6))
 
-    ax.grid(color="#1E3A5F", linestyle="--", linewidth=0.8)
+    ax.grid(color="#EAE5DC", linestyle="--", linewidth=0.8)
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
-    ax.spines["left"].set_color("#334155")
-    ax.spines["bottom"].set_color("#334155")
+    ax.spines["left"].set_color(HAIRLINE)
+    ax.spines["bottom"].set_color(HAIRLINE)
     ax.set_xlim(0, 12)
     ax.set_ylim(0, 72)
-    ax.set_xlabel("Months After Retrofit Installation", color=TEXT_MUTED, fontsize=8.8, fontweight="bold")
-    ax.set_ylabel("₹ Thousands (INR)", color=TEXT_MUTED, fontsize=8.8, fontweight="bold")
-    ax.tick_params(colors=TEXT_MUTED, labelsize=8.2)
-    ax.legend(loc="upper left", frameon=False, fontsize=7.8, labelcolor=TEXT_LIGHT)
+    ax.set_xlabel("Months After Installation", color=TAUPE, fontsize=8.8, fontweight="bold")
+    ax.set_ylabel("₹ Thousands (INR)", color=TAUPE, fontsize=8.8, fontweight="bold")
+    ax.tick_params(colors=TAUPE, labelsize=8.2)
+    ax.legend(loc="upper left", frameon=False, fontsize=8.0, labelcolor=ESPRESSO)
 
-    fig.text(0.15, 0.91, "Estimated Commercial Payback (10-Urinal Pilot)",
-             fontsize=11.0, fontweight="bold", color=TEXT_LIGHT)
-    fig.text(0.15, 0.86, "Target hardware cost ~₹3,500/unit vs. ₹12k–₹25k wall-break sensor systems",
-             fontsize=7.8, color=TEXT_MUTED)
+    fig.text(0.15, 0.91, "Estimated Payback for a 10-Urinal Building",
+             fontsize=11.5, fontweight="bold", color=ESPRESSO, fontfamily=FONT_SERIF)
+    fig.text(0.15, 0.86, "~₹3,500 per external pod vs. ₹12k–₹25k for wall-break sensor valves",
+             fontsize=7.8, color=TAUPE)
 
-    fig.savefig(os.path.join(OUT_DIR, "diag_economics.png"), dpi=300, facecolor=BG_DARK)
+    fig.savefig(os.path.join(OUT_DIR, "diag_economics.png"), dpi=300, facecolor=PAPER)
     plt.close(fig)
 
 
@@ -456,4 +473,4 @@ if __name__ == "__main__":
     make_mobile_flow_diagram()
     make_water_savings_chart()
     make_economics_chart()
-    print("Regenerated all 5 diagrams cleanly.")
+    print("Generated all 5 warm editorial diagrams cleanly.")
