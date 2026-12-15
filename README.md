@@ -1,19 +1,32 @@
 # Flushit
 
-An external retrofit automatic urinal flush system that senses user movement in front of a urinal and controls a motorized pipeline valve—designed to integrate onto existing urinal systems from the outside without replacing the entire internal flush mechanism.
+**External Retrofit Smart Urinal Flush & On-Device AI Water Intelligence**
 
-## Problem & Differentiator
+Flushit converts legacy manual or blind timed commercial urinals into smart, water-saving fixtures in under 10 minutes—mounting **externally** onto existing valves with zero wall tearing or internal plumbing replacement.
 
-Conventional automatic urinal flush systems typically require replacing the internal valve body or plumbing assembly. **Flushit** takes an external integration approach: it attaches outside the existing flush setup to automate flushing with minimal plumbing modification.
+## Presentation Deck
 
-## Core System Components
+- **PowerPoint Deck:** [`presentation/Flushit_iQOO_Builders_Cup_Deck.pptx`](presentation/Flushit_iQOO_Builders_Cup_Deck.pptx)
+- **PDF Export:** [`presentation/Flushit_iQOO_Builders_Cup_Deck.pdf`](presentation/Flushit_iQOO_Builders_Cup_Deck.pdf)
 
-1. **Movement / Presence Sensor** — Detects a user standing in front of and stepping away from the urinal.
-2. **Microcontroller** — Reads sensor input, filters false triggers, and orchestrates flush timing and motor control.
-3. **Motor** — Mechanically coupled to the valve to actuate opening and closing.
-4. **Valve** — Opens and closes the water pipeline to regulate each flush cycle.
+## System Architecture
 
-## Status
+### 1. Edge Hardware Unit (Clamped Outside Existing Valve)
+- **Presence & Dwell Sensing:** ToF laser sensor (`VL53L0X`) / mmWave radar detects arrival, filters quick hallway walk-bys (`<3s` dwell), and triggers one flush after user departure.
+- **ESP32 Edge Core:** Runs the finite state machine autonomously 24/7, stores offline flush records in an onboard flash ring buffer, and communicates over **BLE 5.0** (plus optional Wi-Fi).
+- **Actuation & Fault Sensing:** High-torque servo/geared motor + external universal clamp actuates the existing lever/push/rotary valve while `INA219` current sensing and an endstop switch monitor close time (`+20%` slowdown flags scale/jam buildup).
+- **Fail-Safe & Override:** Spring return ensures the valve closes on power loss, and the external linkage keeps manual override accessible.
 
-- **Stage:** Initial concept & repository setup (hackathon submission project)
-- **Next:** Define target hackathon requirements, component selection, firmware logic, and mechanical mounting/coupling design.
+### 2. Mobile Brain (Android / iQOO 16)
+- **CameraX + On-Device Vision (NPU):** Classifies the existing valve type (`push`, `lever`, `rotary`) and clamp alignment tilt, then pushes calibrated stroke angles and `T_open` over BLE.
+- **Walk-By BLE Sync (Offline-First):** Automatically pulls stored flush logs from nearby units in `<2s` with zero washroom Wi-Fi required.
+- **Acoustic Leak Check (Phone Mic + DSP/ML):** Captures 5s audio near the fixture and checks `2–6 kHz` hiss signatures to catch silent seal leaks.
+- **Deterministic Water Engine + On-Device LLM Copilot:** Computes verified savings in SQLite (`ΔV = N × (V_classic − Q × T_open)` plus avoided empty-room timer flushes) and uses a local LLM for plain-language facility briefs and voice Q&A.
+
+## Repository Contents
+
+- `presentation/Flushit_iQOO_Builders_Cup_Deck.pptx` — 10-slide PowerPoint deck
+- `presentation/Flushit_iQOO_Builders_Cup_Deck.pdf` — PDF export of the deck
+- `presentation/generate_diagrams.py` — High-DPI technical architecture, mechanism, mobile flow, and ROI chart generator
+- `presentation/build_deck.py` — Reproducible `python-pptx` deck builder
+- `presentation/assets/` — Product renders and generated diagrams
