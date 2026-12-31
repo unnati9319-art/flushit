@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flushit Inside — 3D Internal Wiring &amp; Circuit Map</title>
+<style>
+  :root {
+    --panel: rgba(15, 23, 42, 0.90);
+    --panel-soft: rgba(30, 41, 59, 0.92);
+    --border: rgba(148, 163, 184, 0.25);
+    --accent: #38bdf8;
+    --green: #10b981;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1e293b; font-family: "Noto Sans", "Liberation Sans", system-ui, sans-serif; color: var(--text); }
+  #canvas-wrap { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* Floating 3D->2D Labels Layer */
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; }
+  .pin-label {
+    position: absolute; transform: translate(-50%, -100%);
+    pointer-events: auto; cursor: pointer;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    border-radius: 999px;
+    padding: 2px 8px 2px 4px;
+    display: flex; align-items: center; gap: 5px;
+    font-size: 10px; font-weight: 700; color: #f8fafc;
+    white-space: nowrap;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    transition: transform 0.12s, background 0.12s;
+  }
+  .pin-label:hover, .pin-label.selected {
+    background: #0284c7; border-color: #ffffff; transform: translate(-50%, -105%) scale(1.06); z-index: 8;
+  }
+  .pin-num {
+    width: 16px; height: 16px; border-radius: 50%;
+    background: #38bdf8; color: #0f172a;
+    font-size: 9px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  /* Header */
+  .header {
+    position: fixed; top: 12px; left: 12px; z-index: 10;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 11px;
+    padding: 9px 13px; max-width: 320px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.32);
+  }
+  .header h1 { font-size: 13.5px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+  .header h1 .dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+  .header p { font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+  /* Right Sidebar: Components & Inspector */
+  .sidebar {
+    position: fixed; top: 12px; right: 12px; bottom: 64px; width: 288px; z-index: 10;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    display: flex; flex-direction: column; overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.38);
+  }
+  .sb-head {
+    padding: 9px 12px; border-bottom: 1px solid var(--border);
+    font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--accent);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .inspector {
+    padding: 10px 12px; border-bottom: 1px solid var(--border);
+    background: rgba(2, 132, 199, 0.10);
+    font-size: 11px; line-height: 1.42;
+    max-height: 46%; overflow-y: auto;
+  }
+  .inspector h3 { font-size: 12.5px; color: #38bdf8; margin-bottom: 4px; }
+  .inspector .role { color: #e2e8f0; margin-bottom: 6px; }
+  .inspector .pins {
+    background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 8px; font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 9.7px; color: #bae6fd; line-height: 1.48; margin-bottom: 6px;
+  }
+  .inspector .warn {
+    background: rgba(239, 68, 68, 0.16); border-left: 3px solid #ef4444;
+    padding: 4px 7px; border-radius: 0 5px 5px 0;
+    font-size: 9.8px; color: #fecaca;
+  }
+  .comp-list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  .comp-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 7px; border-radius: 7px; cursor: pointer;
+    font-size: 11px; margin-bottom: 2px;
+    border: 1px solid transparent; transition: 0.12s;
+  }
+  .comp-item:hover { background: rgba(51, 65, 85, 0.7); }
+  .comp-item.active { background: rgba(2, 132, 199, 0.28); border-color: #38bdf8; }
+  .comp-item .idx {
+    min-width: 19px; height: 19px; border-radius: 50%;
+    background: #334155; color: #f8fafc;
+    font-size: 9.5px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .comp-item.active .idx { background: #38bdf8; color: #0f172a; }
+  .comp-item .meta { display: flex; flex-direction: column; min-width: 0; }
+  .comp-item .meta b { font-size: 10.8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .comp-item .meta span { font-size: 9.2px; color: var(--muted); }
+
+  /* Bottom Bar */
+  .controls {
+    position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 12;
+    background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 7px 10px; display: flex; align-items: center; gap: 5px;
+    max-width: calc(100vw - 20px); overflow-x: auto;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.4);
+  }
+  .grp-lbl { font-size: 9px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-right: 2px; }
+  .sep { width: 1px; height: 20px; background: rgba(148,163,184,0.28); margin: 0 3px; }
+  button {
+    background: rgba(51, 65, 85, 0.85); color: #f1f5f9;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 600;
+    cursor: pointer; white-space: nowrap; transition: 0.12s;
+  }
+  button:hover { background: #475569; border-color: var(--accent); }
+  button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  button.green { background: #10b981; color: #052e16; border-color: #34d399; }
+  button.green:hover { background: #34d399; }
+
+  /* Wire Legend Pill (bottom-left) */
+  .legend {
+    position: fixed; left: 12px; bottom: 64px; z-index: 10;
+    background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 7px 10px; font-size: 9.7px;
+    display: grid; grid-template-columns: auto auto; gap: 3px 12px;
+  }
+  .lg { display: flex; align-items: center; gap: 5px; color: #cbd5e1; }
+  .sw { width: 16px; height: 4px; border-radius: 2px; }
+
+  /* 2D Schematic Drawer Overlay */
+  #schematic-modal {
+    position: fixed; inset: 0; z-index: 30;
+    background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(6px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  #schematic-modal.open { display: flex; }
+  .sch-box {
+    background: #ffffff; color: #0f172a; border-radius: 14px;
+    width: min(1080px, 96vw); max-height: 92vh; overflow: auto;
+    padding: 16px 18px; box-shadow: 0 24px 60px rgba(0,0,0,0.5);
+  }
+  .sch-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .sch-top h2 { font-size: 16px; color: #0f172a; }
+  .sch-close { background: #0f172a; color: #fff; border: none; padding: 6px 12px; border-radius: 7px; font-weight: 700; cursor: pointer; }
+
+  /* Mobile adaptive bottom-sheet layout */
+  .mobile-toggles { display: none; position: fixed; top: 10px; right: 10px; z-index: 16; gap: 6px; }
+  .mobile-toggles button { padding: 7px 10px; font-size: 11px; border-radius: 999px; background: var(--panel); backdrop-filter: blur(12px); color: #f8fafc; }
+  .mobile-toggles button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  @media (max-width: 820px) {
+    .header { top: 10px; left: 10px; padding: 7px 11px; max-width: calc(100vw - 168px); border-radius: 10px; }
+    .header h1 { font-size: 11.5px; }
+    .header p { display: none; }
+    .mobile-toggles { display: flex; }
+    .sidebar { display: none; top: auto; left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); width: auto; max-height: 46vh; z-index: 15; }
+    .sidebar.mobile-open { display: flex; }
+    .legend { display: none; left: 10px; right: 10px; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 15; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .legend.mobile-open { display: grid; }
+    .pin-label { font-size: 9px; padding: 2px 6px 2px 3px; }
+    .controls { bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 7px 9px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .controls::-webkit-scrollbar { display: none; }
+    .controls button { padding: 7px 10px; font-size: 11px; }
+    .sch-box { width: 96vw; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="labels-layer"></div>
+
+<div class="header">
+  <h1><span class="dot"></span>Inside the Box — 3D Wiring &amp; Circuit Map</h1>
+  <p>Drag to orbit · Scroll to zoom · Click any numbered part, board, or chip to see <b>what it is for</b> &amp; <b>exact pin wiring</b>.</p>
+</div>
+
+<div class="mobile-toggles" id="mobile-toggles">
+  <button id="toggle-inspector" type="button">Inspector</button>
+  <button id="toggle-legend" type="button">Wires</button>
+</div>
+
+<div class="legend">
+  <div class="lg"><span class="sw" style="background:#ef4444"></span>+6V Battery (VM / VIN)</div>
+  <div class="lg"><span class="sw" style="background:#f97316"></span>+3.3V Logic Power</div>
+  <div class="lg"><span class="sw" style="background:#0f172a; border:1px solid #94a3b8"></span>Common GND</div>
+  <div class="lg"><span class="sw" style="background:#3b82f6"></span>I2C SDA (D21)</div>
+  <div class="lg"><span class="sw" style="background:#14b8a6"></span>I2C SCL (D22)</div>
+  <div class="lg"><span class="sw" style="background:#d946ef"></span>Valve IN1/IN2/SLP</div>
+  <div class="lg"><span class="sw" style="background:#a855f7"></span>Btn / LED / Flow</div>
+  <div class="lg"><span class="sw" style="background:#f59e0b"></span>Valve Coil (±6V)</div>
+</div>
+
+<aside class="sidebar">
+  <div class="sb-head">
+    <span>Component Inspector</span>
+    <span id="comp-count">12 items</span>
+  </div>
+  <div class="inspector" id="inspector">
+    <h3 id="ins-title">1. ESP32 Type-C Control Board</h3>
+    <div class="role" id="ins-role">The programmable brain inside the box. Reads distance and flow pulses, waits 2 s to ignore walk-bys, runs the pre-wet + main flush timers, and commands the valve driver.</div>
+    <div class="pins" id="ins-pins">VIN ← +6V (unplug USB first!)<br>3V3 → OLED, VL53L1X, DRV8837<br>GND → Common GND rail<br>D21/D22 → I2C SDA / SCL<br>D25/D26/D27 → DRV8837 IN1/IN2/SLP<br>D33 ← Push Btn | D18 → 220Ω → LED<br>D34 ← ZJ-S201 flow (via divider)</div>
+    <div class="warn" id="ins-warn">NEVER connect +6V to 3V3 or any GPIO pin. NEVER plug USB and 4× AA (+6V → VIN) together!</div>
+  </div>
+  <div class="comp-list" id="comp-list"></div>
+</aside>
+
+<div class="controls">
+  <span class="grp-lbl">Wires</span>
+  <button class="wf active" data-wf="all">All</button>
+  <button class="wf" data-wf="power">Power</button>
+  <button class="wf" data-wf="i2c">I2C Bus</button>
+  <button class="wf" data-wf="valve">Valve</button>
+  <button class="wf" data-wf="io">Btn/LED/Flow</button>
+  <div class="sep"></div>
+  <button id="btn-pulse" class="green">⚡ Animate Open Pulse</button>
+  <button id="btn-labels" class="active">Labels</button>
+  <button id="btn-lid">Lid: Open</button>
+  <div class="sep"></div>
+  <button data-cam="iso" class="cam-btn active">3/4 Inside</button>
+  <button data-cam="top" class="cam-btn">Top Map</button>
+  <button data-cam="front" class="cam-btn">Front Face</button>
+  <button data-cam="plumb" class="cam-btn">Under Valve</button>
+  <div class="sep"></div>
+  <button id="btn-sch">🗺 2D Schematic</button>
+</div>
+
+<!-- 2D CIRCUIT SCHEMATIC OVERLAY -->
+<div id="schematic-modal">
+  <div class="sch-box">
+    <div class="sch-top">
+      <h2>2D Circuit Schematic — Exact Match to the 3D Interior Box</h2>
+      <button class="sch-close" id="sch-close">✕ Close</button>
+    </div>
+    <svg viewBox="0 0 1040 560" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans, Liberation Sans, sans-serif">
+      <rect width="1040" height="560" rx="10" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <!-- 4x AA Pack -->
+      <rect x="26" y="34" width="168" height="114" rx="8" fill="#FEF2F2" stroke="#EF4444" stroke-width="2"/>
+      <text x="110" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#991B1B">4× AA 6V Battery Pack</text>
+      <text x="110" y="72" text-anchor="middle" font-size="10" fill="#7F1D1D">(6.4V fresh → 4.2V empty)</text>
+      <text x="110" y="96" text-anchor="middle" font-size="10.5" font-weight="700" fill="#DC2626">RED (+6V) → VM Rail</text>
+      <text x="110" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0F172A">BLK (−) → GND Rail</text>
+      <text x="110" y="133" text-anchor="middle" font-size="9" fill="#B91C1C">Disconnect VIN when on USB!</text>
+
+      <!-- 4700 uF Cap -->
+      <rect x="26" y="182" width="168" height="84" rx="8" fill="#EFF6FF" stroke="#2563EB" stroke-width="2"/>
+      <text x="110" y="205" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E40AF">4700 µF 25V Capacitor</text>
+      <text x="110" y="224" text-anchor="middle" font-size="9.8" fill="#1D4ED8">(+) leg → +6V VM Rail</text>
+      <text x="110" y="240" text-anchor="middle" font-size="9.8" fill="#0F172A">(−) stripe → GND Rail</text>
+      <text x="110" y="256" text-anchor="middle" font-size="8.8" fill="#475569">Absorbs pulse dips &amp; spikes</text>
+
+      <!-- ESP32 Center -->
+      <rect x="330" y="128" width="236" height="278" rx="10" fill="#1E293B" stroke="#0F172A" stroke-width="2.5"/>
+      <rect x="380" y="142" width="136" height="58" rx="4" fill="#94A3B8"/>
+      <text x="448" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#0F172A">ESP32 Type-C</text>
+      <text x="448" y="185" text-anchor="middle" font-size="9.5" fill="#1E293B">30-Pin · 3.3V Logic Only</text>
+
+      <!-- Left Pins -->
+      <text x="342" y="224" font-size="10.5" font-weight="700" fill="#FCA5A5">VIN (5–6.4V)</text>
+      <text x="342" y="252" font-size="10.5" font-weight="700" fill="#FDBA74">3V3 OUT</text>
+      <text x="342" y="280" font-size="10.5" font-weight="700" fill="#E2E8F0">GND</text>
+      <text x="342" y="318" font-size="10.5" font-weight="700" fill="#DDD6FE">D33 (BTN)</text>
+      <text x="342" y="346" font-size="10.5" font-weight="700" fill="#DDD6FE">D18 (LED)</text>
+      <text x="342" y="376" font-size="10.5" font-weight="700" fill="#DDD6FE">D34 (FLOW IN)</text>
+
+      <!-- Right Pins -->
+      <text x="554" y="224" text-anchor="end" font-size="10.5" font-weight="700" fill="#93C5FD">D21 (SDA)</text>
+      <text x="554" y="252" text-anchor="end" font-size="10.5" font-weight="700" fill="#5EEAD4">D22 (SCL)</text>
+      <text x="554" y="302" text-anchor="end" font-size="10.5" font-weight="700" fill="#F0ABFC">D25 (IN1)</text>
+      <text x="554" y="330" text-anchor="end" font-size="10.5" font-weight="700" fill="#F0ABFC">D26 (IN2)</text>
+      <text x="554" y="358" text-anchor="end" font-size="10.5" font-weight="700" fill="#F0ABFC">D27 (nSLEEP)</text>
+
+      <!-- Shared I2C Top-Right: VL53L1X + OLED -->
+      <rect x="650" y="34" width="175" height="92" rx="8" fill="#4C1D95" stroke="#A78BFA" stroke-width="2"/>
+      <text x="737" y="57" text-anchor="middle" font-size="11.5" font-weight="700" fill="#FFF">VL53L1X ToF Sensor</text>
+      <text x="737" y="73" text-anchor="middle" font-size="9.5" fill="#DDD6FE">I2C Addr: 0x29 · 4 m</text>
+      <text x="737" y="96" text-anchor="middle" font-size="9.5" fill="#FDE68A">VIN→3V3  GND→GND</text>
+      <text x="737" y="112" text-anchor="middle" font-size="9.5" fill="#BAE6FD">SDA→D21  SCL→D22</text>
+
+      <rect x="844" y="34" width="170" height="92" rx="8" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/>
+      <text x="929" y="57" text-anchor="middle" font-size="11.5" font-weight="700" fill="#38BDF8">0.96&quot; OLED (SSD1306)</text>
+      <text x="929" y="73" text-anchor="middle" font-size="9.5" fill="#CBD5E1">I2C Addr: 0x3C</text>
+      <text x="929" y="96" text-anchor="middle" font-size="9.5" fill="#FDE68A">VCC→3V3  GND→GND</text>
+      <text x="929" y="112" text-anchor="middle" font-size="9.5" fill="#BAE6FD">SDA→D21  SCL→D22</text>
+
+      <!-- DRV8837 H-Bridge -->
+      <rect x="650" y="218" width="194" height="168" rx="8" fill="#0F766E" stroke="#2DD4BF" stroke-width="2"/>
+      <text x="747" y="242" text-anchor="middle" font-size="12" font-weight="700" fill="#FFF">DRV8837 H-Bridge</text>
+      <text x="747" y="258" text-anchor="middle" font-size="9.2" fill="#CCFBF1">(7Semi Vikram-1101 · 3A peak)</text>
+      <text x="662" y="282" font-size="9.8" fill="#FEF08A">VM ← +6V Rail</text>
+      <text x="662" y="298" font-size="9.8" fill="#FDBA74">VCC ← 3V3   GND ← GND</text>
+      <text x="662" y="318" font-size="9.8" fill="#F5D0FE">IN1 ← D25   IN2 ← D26</text>
+      <text x="662" y="334" font-size="9.8" fill="#F5D0FE">nSLEEP ← D27 + 10kΩ→GND</text>
+      <text x="662" y="358" font-size="10" font-weight="700" fill="#FDE047">OUT1/OUT2 → Valve Coil!</text>
+      <text x="662" y="373" font-size="8.6" fill="#CCFBF1">(Built-in diodes — NO 1N4007!)</text>
+
+      <!-- 6V Latching Valve -->
+      <rect x="880" y="248" width="134" height="110" rx="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="2.2"/>
+      <text x="947" y="274" text-anchor="middle" font-size="11" font-weight="700" fill="#92400E">6V Bistable</text>
+      <text x="947" y="290" text-anchor="middle" font-size="11" font-weight="700" fill="#92400E">Latching Valve</text>
+      <text x="947" y="312" text-anchor="middle" font-size="9.3" fill="#78350F">+6V 45ms → OPEN</text>
+      <text x="947" y="327" text-anchor="middle" font-size="9.3" fill="#78350F">−6V 45ms → CLOSE</text>
+      <text x="947" y="346" text-anchor="middle" font-size="9" font-weight="700" fill="#047857">0 mA holding!</text>
+
+      <!-- Left Bottom Peripherals -->
+      <rect x="26" y="298" width="168" height="46" rx="7" fill="#ECFDF5" stroke="#16A34A" stroke-width="1.6"/>
+      <text x="110" y="317" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">Push Switch (Manual)</text>
+      <text x="110" y="333" text-anchor="middle" font-size="9.2" fill="#14532D">D33 ↔ Switch ↔ GND (PULLUP)</text>
+
+      <rect x="26" y="356" width="168" height="46" rx="7" fill="#ECFDF5" stroke="#16A34A" stroke-width="1.6"/>
+      <text x="110" y="375" text-anchor="middle" font-size="10.5" font-weight="700" fill="#166534">5mm Status LED</text>
+      <text x="110" y="391" text-anchor="middle" font-size="9.2" fill="#14532D">D18 → 220Ω → LED(+) → GND</text>
+
+      <rect x="26" y="422" width="320" height="86" rx="8" fill="#F5F3FF" stroke="#7C3AED" stroke-width="2"/>
+      <text x="186" y="445" text-anchor="middle" font-size="11.5" font-weight="700" fill="#5B21B6">ZJ-S201 ½&quot; Water Flow Sensor (Inline After Valve)</text>
+      <text x="186" y="464" text-anchor="middle" font-size="8.6" fill="#4C1D95">Red→+6V(or 5V) · Black→GND · Yellow→10kΩ/10kΩ Divider→D34</text>
+      <text x="186" y="483" text-anchor="middle" font-size="9" fill="#6D28D9">Divider halves 6V pulse to safe 3.0V for ESP32 GPIO 34 (input-only!).</text>
+      <text x="186" y="497" text-anchor="middle" font-size="8.8" fill="#475569">Counts exact mL/flush + detects dry rooftop tank &amp; stuck leaks.</text>
+
+      <!-- Wiring Lines -->
+      <path d="M 194 92 L 260 92 L 260 220 L 330 220" fill="none" stroke="#EF4444" stroke-width="2.8"/>
+      <path d="M 260 220 L 260 224 L 194 224" fill="none" stroke="#EF4444" stroke-width="2.5"/>
+      <path d="M 260 92 L 610 92 L 610 278 L 650 278" fill="none" stroke="#EF4444" stroke-width="2.8"/>
+      <path d="M 194 316 L 330 316" fill="none" stroke="#A855F7" stroke-width="2.2"/>
+      <path d="M 194 374 L 288 374 L 288 344 L 330 344" fill="none" stroke="#A855F7" stroke-width="2.2"/>
+      <path d="M 346 462 L 386 462 L 386 406" fill="none" stroke="#A855F7" stroke-width="2.2"/>
+      <!-- I2C bus -->
+      <path d="M 566 220 L 626 220 L 626 106 L 650 106" fill="none" stroke="#3B82F6" stroke-width="2.4"/>
+      <path d="M 626 106 L 626 146 L 860 146 L 860 126" fill="none" stroke="#3B82F6" stroke-width="2.2"/>
+      <path d="M 566 248 L 638 248 L 638 118 L 650 118" fill="none" stroke="#14B8A6" stroke-width="2.4"/>
+      <path d="M 638 118 L 638 158 L 900 158 L 900 126" fill="none" stroke="#14B8A6" stroke-width="2.2"/>
+      <!-- Valve signals -->
+      <line x1="566" y1="298" x2="650" y2="314" stroke="#D946EF" stroke-width="2.2"/>
+      <line x1="566" y1="326" x2="650" y2="322" stroke="#D946EF" stroke-width="2.2"/>
+      <line x1="566" y1="354" x2="650" y2="332" stroke="#D946EF" stroke-width="2.2"/>
+      <!-- Coil wires -->
+      <line x1="844" y1="292" x2="880" y2="292" stroke="#F59E0B" stroke-width="3.2"/>
+      <line x1="844" y1="316" x2="880" y2="316" stroke="#B45309" stroke-width="3.2"/>
+
+      <!-- Bottom Safety Bar -->
+      <rect x="380" y="422" width="634" height="86" rx="8" fill="#FEF2F2" stroke="#EF4444" stroke-width="1.6"/>
+      <text x="398" y="446" font-size="11.5" font-weight="700" fill="#991B1B">Critical Checkpoints Before Flipping Power ON</text>
+      <text x="398" y="466" font-size="9.8" fill="#7F1D1D">1. Check printed silkscreen labels on DRV8837 (nSLEEP may say SLP) and VL53L1X (VIN vs VCC).</text>
+      <text x="398" y="482" font-size="9.8" fill="#7F1D1D">2. Put the 10 kΩ pull-down resistor from D27 (nSLEEP) to GND so valve stays asleep during boot!</text>
+      <text x="398" y="498" font-size="9.8" fill="#7F1D1D">3. Verify 4× AA voltage (6.0–6.4 V) and mouth-blow test the valve before connecting real water.</text>
+    </svg>
+  </div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./vendor/OrbitControls.js"></script>
+<script>
+(() => {
+  // ---------------- SCENE SETUP (1 unit = 1 cm) ----------------
+  const wrap = document.getElementById('canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1f2937);
+
+  const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.2, 300);
+  if (window.innerWidth < window.innerHeight) {
+    camera.position.set(24, 16, 56);
+  } else {
+    camera.position.set(16, 10, 35);
+  }
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  wrap.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.target.set(1.2, -0.4, 0);
+  controls.minDistance = 8;
+  controls.maxDistance = 68;
+
+  // Lighting (crisp electronics workbench look)
+  scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x334155, 0.85));
+  const key = new THREE.DirectionalLight(0xffffff, 1.15);
+  key.position.set(18, 28, 24);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -22; key.shadow.camera.right = 22;
+  key.shadow.camera.top = 22; key.shadow.camera.bottom = -22;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x93c5fd, 0.45);
+  rim.position.set(-20, 10, -18);
+  scene.add(rim);
+
+  // Subtle workbench floor grid
+  const grid = new THREE.GridHelper(60, 30, 0x475569, 0x334155);
+  grid.position.y = -11.5;
+  scene.add(grid);
+
+  // ---------------- MATERIALS ----------------
+  const M = {
+    boxWall: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.42, metalness: 0.04, side: THREE.DoubleSide }),
+    boxLid:  new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.25, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }),
+    pcbDark: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.12 }),
+    pcbGreen:new THREE.MeshStandardMaterial({ color: 0x0f6a44, roughness: 0.42, metalness: 0.15 }),
+    pcbTeal: new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.42, metalness: 0.15 }),
+    pcbPurp: new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.42, metalness: 0.15 }),
+    pcbBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.42, metalness: 0.15 }),
+    shield:  new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.22 }),
+    gold:    new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.90, roughness: 0.24 }),
+    icBlack: new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55, metalness: 0.2 }),
+    plastic: new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.72 }),
+    brass:   new THREE.MeshStandardMaterial({ color: 0xc59a45, metalness: 0.86, roughness: 0.26 }),
+    copper:  new THREE.MeshStandardMaterial({ color: 0xc86d3b, metalness: 0.88, roughness: 0.24 }),
+    batBody: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.3 }),
+    batTop:  new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.80, roughness: 0.25 }),
+    capBlue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.32, metalness: 0.15 }),
+    capStripe: new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 }),
+    resBeige:new THREE.MeshStandardMaterial({ color: 0xd6b98b, roughness: 0.55 }),
+    gasket:  new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 }),
+    ledGlow: new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x22c55e, emissiveIntensity: 1.6, transparent: true, opacity: 0.9 }),
+    lens:    new THREE.MeshPhysicalMaterial({ color: 0x090f1a, roughness: 0.08, clearcoat: 1.0 }),
+    breadbd: new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }),
+  };
+
+  // Helper: draw tiny crisp silkscreen label texture for boards
+  function boardLabelTex(title, sub, bg) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, 256, 128);
+    g.fillStyle = '#ffffff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center';
+    g.fillText(title, 128, 56);
+    g.fillStyle = '#e2e8f0'; g.font = '18px monospace';
+    g.fillText(sub, 128, 88);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+  }
+
+  // Helper: OLED live canvas
+  const oledCanvas = document.createElement('canvas'); oledCanvas.width = 256; oledCanvas.height = 128;
+  const oledCtx = oledCanvas.getContext('2d');
+  function updateOled(stateTxt, distTxt, valveTxt, mlTxt) {
+    oledCtx.fillStyle = '#020617'; oledCtx.fillRect(0, 0, 256, 128);
+    oledCtx.fillStyle = '#38bdf8'; oledCtx.font = 'bold 20px monospace'; oledCtx.fillText('FLUSHIT 6V LATCH', 10, 24);
+    oledCtx.fillStyle = '#e2e8f0'; oledCtx.font = '18px monospace';
+    oledCtx.fillText('STATE: ' + stateTxt, 10, 54);
+    oledCtx.fillText('DIST : ' + distTxt, 10, 80);
+    oledCtx.fillStyle = '#4ade80';
+    oledCtx.fillText('VALVE: ' + valveTxt, 10, 106);
+    oledCtx.fillStyle = '#facc15'; oledCtx.fillText(mlTxt, 180, 106);
+    oledTex.needsUpdate = true;
+  }
+  const oledTex = new THREE.CanvasTexture(oledCanvas); oledTex.encoding = THREE.sRGBEncoding;
+  updateOled('IDLE', '120 cm', 'SHUT', '0 mL');
+
+  // Helper: Axial resistor with real color bands
+  function makeResistor(bands) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.0, 14), M.resBeige);
+    body.rotation.z = Math.PI / 2;
+    g.add(body);
+    bands.forEach((col, i) => {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.188, 0.11, 14), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+      b.rotation.z = Math.PI / 2;
+      b.position.x = -0.3 + i * 0.2;
+      g.add(b);
+    });
+    const leads = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.0, 8), M.shield);
+    leads.rotation.z = Math.PI / 2;
+    g.add(leads);
+    return g;
+  }
+
+  // Helper: Pin header row
+  function addPins(parent, count, startX, y, z, step, horizontal = true) {
+    for (let i = 0; i < count; i++) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.35, 0.12), M.gold);
+      p.position.set(horizontal ? startX + i * step : startX, y, horizontal ? z : z + i * step);
+      parent.add(p);
+    }
+  }
+
+  // ---------------- ENCLOSURE SHELL (Open Cutaway Box: 18 × 12 × 11 cm scaled slightly generous for clarity!) ----------------
+  const boxGrp = new THREE.Group();
+  scene.add(boxGrp);
+  const bw = 18.4, bh = 11.4, bd = 10.6, wt = 0.35;
+
+  // Back plate (y = 0 back wall at z = -bd/2)
+  const backWall = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, wt), M.boxWall);
+  backWall.position.set(0, 2.5, -bd / 2);
+  backWall.receiveShadow = true;
+  boxGrp.add(backWall);
+
+  // Bottom floor (with cable gland hole area!)
+  const botWall = new THREE.Mesh(new THREE.BoxGeometry(bw, wt, bd), M.boxWall);
+  botWall.position.set(0, 2.5 - bh / 2, 0);
+  botWall.receiveShadow = true;
+  boxGrp.add(botWall);
+
+  // Left wall
+  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(wt, bh, bd), M.boxWall);
+  leftWall.position.set(-bw / 2, 2.5, 0);
+  leftWall.receiveShadow = true;
+  boxGrp.add(leftWall);
+
+  // Right wall (low cutaway so interior stays clearly visible!)
+  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(wt, 2.0, bd), M.boxWall);
+  rightWall.position.set(bw / 2, 2.5 - bh / 2 + 1.0, 0);
+  boxGrp.add(rightWall);
+
+  // Black rubber gasket rim along front edge (shown when Lid is Ghost or Closed!)
+  const gTop = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.1, 0.28, 0.35), M.gasket);
+  gTop.position.set(0, 2.5 + bh / 2, bd / 2);
+  gTop.visible = false;
+  const gBot = gTop.clone(); gBot.position.y = 2.5 - bh / 2;
+  gBot.visible = false;
+  boxGrp.add(gTop, gBot);
+
+  // Removable Lid (toggleable: Open / Ghost / Closed)
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.35), M.boxLid);
+  lid.position.set(0, 2.5, bd / 2);
+  lid.visible = false;
+  boxGrp.add(lid);
+
+  // Waterproof Cable Gland at bottom floor (passes wires out to valve + flow sensor!)
+  const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 1.3, 18), M.plastic);
+  gland.position.set(2.2, 2.5 - bh / 2 - 0.55, 0.2);
+  boxGrp.add(gland);
+
+  // Small interior mounting perf/bus board along floor
+  const busBoard = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.28, 3.2), M.breadbd);
+  busBoard.position.set(-2.5, -2.75, 2.0);
+  busBoard.receiveShadow = true;
+  boxGrp.add(busBoard);
+  // Colored power rails on mini bus board
+  const rail6V = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.06, 0.22), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+  rail6V.position.set(-2.5, -2.58, 1.0);
+  const rail3V = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.06, 0.22), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+  rail3V.position.set(-2.5, -2.58, 1.5);
+  const railGND = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.06, 0.22), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+  railGND.position.set(-2.5, -2.58, 2.8);
+  boxGrp.add(rail6V, rail3V, railGND);
+
+  // ---------------- REGISTERED COMPONENTS (12 ITEMS) ----------------
+  const items = [];
+  const labelAnchors = [];
+
+  function registerItem(num, id, shortName, fullTitle, role, pins, warn, group, labelPos) {
+    group.name = id;
+    group.traverse(ch => { if (ch.isMesh) ch.userData.compId = id; });
+    scene.add(group);
+    items.push({ num, id, shortName, fullTitle, role, pins, warn, group, labelPos });
+    labelAnchors.push({ num, id, shortName, pos: new THREE.Vector3(...labelPos) });
+  }
+
+  // 1. ESP32 Type-C 30-pin Board (mounted back-left upright!)
+  const espGrp = new THREE.Group();
+  espGrp.position.set(-4.3, 2.6, -2.6);
+  const espPcb = new THREE.Mesh(new THREE.BoxGeometry(5.2, 7.6, 0.32), M.pcbDark);
+  espPcb.castShadow = true; espGrp.add(espPcb);
+  const espShield = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.6, 0.55), M.shield);
+  espShield.position.set(0, 1.3, 0.42); espGrp.add(espShield);
+  const espUsb = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, 0.52), M.shield);
+  espUsb.position.set(0, -3.5, 0.35); espGrp.add(espUsb);
+  const espReg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.26), M.icBlack);
+  espReg.position.set(-1.3, -1.8, 0.28); espGrp.add(espReg);
+  const espBlue = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.5 }));
+  espBlue.position.set(1.2, -1.8, 0.3); espGrp.add(espBlue);
+  addPins(espGrp, 10, -2.35, -2.6, 0.25, 0.55, false);
+  addPins(espGrp, 10, 2.35, -2.6, 0.25, 0.55, false);
+  // Subtle printed headers
+  const espLabel = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 1.5), new THREE.MeshBasicMaterial({ map: boardLabelTex('ESP32', 'TYPE-C · 3.3V', '#64748b') }));
+  espLabel.position.set(0, 1.3, 0.71); espGrp.add(espLabel);
+  registerItem(1, 'esp32', 'ESP32 Brain', '1. ESP32 Type-C Control Board (30-Pin)',
+    'The programmable brain inside the box. Reads distance & flow pulses, ignores quick walk-bys (2 s), runs pre-wet (0.6 s) + main flush (3 s), and sends safe pulses to the valve driver.',
+    'VIN ← +6V Rail (unplug USB first!)\n3V3 → OLED, VL53L1X, DRV8837 VCC\nGND → Common GND Rail\nD21/D22 → Shared I2C (SDA / SCL)\nD25/D26/D27 → DRV8837 IN1/IN2/SLP\nD33 ← Push Switch | D18 → 220Ω → LED\nD34 ← ZJ-S201 (via 10k/10k divider)',
+    'NEVER connect +6V to 3V3 or GPIO. NEVER plug USB laptop cable while 4× AA (+6V) is connected to VIN!',
+    espGrp, [-4.3, 7.2, -2.4]);
+
+  // 2. 4x AA 6V Battery Pack (right half of box!)
+  const batGrp = new THREE.Group();
+  batGrp.position.set(5.4, 2.3, -1.6);
+  const bCase = new THREE.Mesh(new THREE.BoxGeometry(5.8, 7.2, 1.7), M.plastic);
+  bCase.castShadow = true; batGrp.add(bCase);
+  for (let i = 0; i < 4; i++) {
+    const cx = -2.0 + i * 1.33;
+    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 5.9, 18), M.batBody);
+    cell.position.set(cx, 0, 0.45); cell.castShadow = true; batGrp.add(cell);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.45, 18), M.batTop);
+    band.position.set(cx, i % 2 === 0 ? 2.25 : -2.25, 0.45); batGrp.add(band);
+    const nub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.3, 12), M.shield);
+    nub.position.set(cx, i % 2 === 0 ? 3.1 : -3.1, 0.45); batGrp.add(nub);
+  }
+  registerItem(2, 'batteries', '4× AA Pack', '2. 4× AA 6V Battery Holder',
+    'Internal cordless power source (four 1.5 V cells in series = ~6.0–6.4 V fresh, easing down to ~4.2 V near empty). Easy to swap without touching water pipes.',
+    'RED Lead (+6V) → +6V VM Rail\nBLK Lead (−) → Common GND Rail',
+    'Ordinary alkaline cells work for Prototype Zero; switch to leak-proof lithium primary AA cells + bare MCU for 1.5–2+ yrs in V1.',
+    batGrp, [5.4, 6.9, -1.0]);
+
+  // 3. 7Semi DRV8837 H-Bridge Breakout (bottom-center right beside battery & ESP32)
+  const drvGrp = new THREE.Group();
+  drvGrp.position.set(0.6, 0.2, 0.8);
+  const dPcb = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 0.28), M.pcbTeal);
+  dPcb.castShadow = true; drvGrp.add(dPcb);
+  const dChip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 0.26), M.icBlack);
+  dChip.position.set(0, 0.1, 0.25); drvGrp.add(dChip);
+  const dLbl = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.85), new THREE.MeshBasicMaterial({ map: boardLabelTex('DRV8837', 'H-BRIDGE · 3A', '#0f766e') }));
+  dLbl.position.set(0, -0.85, 0.16); drvGrp.add(dLbl);
+  addPins(drvGrp, 4, -1.1, 1.25, 0.25, 0.72, true);
+  addPins(drvGrp, 4, -1.1, -1.25, 0.25, 0.72, true);
+  registerItem(3, 'drv8837', 'DRV8837', '3. 7Semi DRV8837 H-Bridge Driver',
+    'Four-switch electronic polarity reverser. Sends +6V for 45 ms to click the latching valve OPEN, then −6V for 45 ms to click CLOSED, then sleeps at < 1 µA.',
+    'VM ← +6V Rail | VCC ← 3V3 | GND ← GND\nIN1 ← ESP32 D25 (Open)\nIN2 ← ESP32 D26 (Close)\nnSLEEP ← ESP32 D27 (+ 10kΩ→GND)\nOUT1 / OUT2 → 6V Valve Coil',
+    'Has built-in clamp diodes — do NOT add a 1N4007 diode across a polarity-reversing latching coil (it would short one direction!).',
+    drvGrp, [0.6, 2.3, 1.0]);
+
+  // 4. 4700 uF 25V Smoothing Capacitor (right next to DRV8837!)
+  const capGrp = new THREE.Group();
+  capGrp.position.set(3.2, -1.0, 2.0);
+  const cCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 2.5, 22), M.capBlue);
+  cCyl.castShadow = true; capGrp.add(cCyl);
+  const cTop = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.08, 22), M.shield);
+  cTop.position.y = 1.26; capGrp.add(cTop);
+  const cStrip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.45, 0.14), M.capStripe);
+  cStrip.position.set(0, 0, 0.88); capGrp.add(cStrip);
+  registerItem(4, 'capacitor', '4700 µF Cap', '4. 4700 µF 25V Smoothing Capacitor',
+    'Local electrical shock absorber sitting right next to DRV8837. Supplies the sudden 0.4 A pulse surge so batteries don’t sag and reset the ESP32.',
+    '(+) Longer leg → +6V VM Rail\n(−) White-stripe side → GND Rail',
+    'Electrolytic capacitors are POLARIZED — hooking (+) and (−) backwards can vent/damage it! Always match the white stripe to GND.',
+    capGrp, [3.2, 0.9, 2.2]);
+
+  // 5. VL53L1X 4m ToF Laser Distance Sensor (front-facing center-left!)
+  const tofGrp = new THREE.Group();
+  tofGrp.position.set(-1.3, 4.6, 4.2);
+  const tPcb = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.2, 0.25), M.pcbPurp);
+  tPcb.castShadow = true; tofGrp.add(tPcb);
+  const tMod = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.72, 0.35), M.icBlack);
+  tMod.position.set(0, 0.15, 0.26); tofGrp.add(tMod);
+  const tEye1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.1, 14), M.lens);
+  tEye1.rotation.x = Math.PI / 2; tEye1.position.set(-0.26, 0.15, 0.46);
+  const tEye2 = tEye1.clone(); tEye2.position.x = 0.26;
+  tofGrp.add(tEye1, tEye2);
+  registerItem(5, 'vl53l1x', 'VL53L1X ToF', '5. VL53L1X Laser Distance Sensor (4 m)',
+    'Fires harmless invisible 940 nm light pulses and measures exact distance in millimeters (programmable narrow 15°–27° cone ignores corridor walk-bys!).',
+    'VIN ← 3V3  |  GND ← GND\nSDA ← D21  |  SCL ← D22\n(Shares exact I2C wires with OLED!)',
+    'Keep the two tiny front optical windows clear of dust, glue, or yellow stains. Aim straight out through the dark enclosure window.',
+    tofGrp, [-1.3, 6.4, 4.4]);
+
+  // 6. 0.96" OLED Display (SSD1306) (mounted facing forward-left on front rim!)
+  const oledGrp = new THREE.Group();
+  oledGrp.position.set(-5.6, 4.4, 4.2);
+  const oPcb = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, 0.24), M.pcbBlue);
+  oPcb.castShadow = true; oledGrp.add(oPcb);
+  const oScreen = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1.9), new THREE.MeshBasicMaterial({ map: oledTex }));
+  oScreen.position.set(0, 0.05, 0.18); oledGrp.add(oScreen);
+  const oLbl = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 0.55), new THREE.MeshBasicMaterial({ map: boardLabelTex('0.96" OLED', '0x3C', '#1d4ed8') }));
+  oLbl.position.set(0, -1.35, 0.14); oledGrp.add(oLbl);
+  registerItem(6, 'oled', 'OLED Screen', '6. 0.96" SSD1306 OLED Display (0x3C)',
+    'Live debugging dashboard showing FSM state, measured distance (mm), valve status, and exact milliliters counted from ZJ-S201 — remove in final battery V1!',
+    'VCC ← 3V3  |  GND ← GND\nSDA ← D21  |  SCL ← D22',
+    'Check your module’s printed pin order (some swap VCC & GND!).',
+    oledGrp, [-5.6, 6.9, 4.4]);
+
+  // 7. 10k Pull-Down Resistor (on DRV8837 nSLEEP -> GND)
+  const r10k = makeResistor([0x78350f, 0x111827, 0xf97316, 0xd4af37]);
+  r10k.position.set(-1.3, -1.3, 1.8);
+  registerItem(7, 'r10k', '10 kΩ Pull-Down', '7. 10 kΩ Pull-Down Resistor',
+    'Holds DRV8837 nSLEEP firmly LOW during ESP32 boot/reset so electrical noise cannot accidentally trigger the valve open!',
+    'One leg → D27 / DRV8837 nSLEEP\nOther leg → Common GND Rail',
+    'Color bands: Brown · Black · Orange · Gold (from your existing kit!).',
+    r10k, [-1.3, -0.4, 2.0]);
+
+  // 8. 220 Ohm Resistor + 9. 5mm Green Status LED
+  const r220 = makeResistor([0xef4444, 0xef4444, 0x78350f, 0xd4af37]);
+  r220.position.set(-6.0, -1.2, 2.4);
+  registerItem(8, 'r220', '220 Ω Resistor', '8. 220 Ω Current-Limiting Resistor',
+    'Protects both the 5 mm Status LED and ESP32 GPIO D18 by limiting LED current safely to ~5–6 mA.',
+    'One leg → ESP32 D18\nOther leg → 5 mm LED Anode (+)',
+    'Color bands: Red · Red · Brown · Gold (from your existing kit!).',
+    r220, [-6.0, -0.3, 2.6]);
+
+  const ledGrp = new THREE.Group();
+  ledGrp.position.set(-8.2, 0.2, 4.4);
+  const ledDome = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), M.ledGlow);
+  ledDome.scale.set(1, 1, 1.45);
+  ledGrp.add(ledDome);
+  const ledBase = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.22, 16), M.ledGlow);
+  ledBase.rotation.x = Math.PI / 2; ledBase.position.z = -0.3;
+  ledGrp.add(ledBase);
+  registerItem(9, 'led', 'Status LED', '9. 5 mm Status LED (Valve Mirror)',
+    'Glows bright whenever the valve is latched OPEN (or flashes fault cues). Lets you verify exact timing silently before attaching water.',
+    'Long leg (+) ← 220 Ω ← ESP32 D18\nShort leg (−) → Common GND Rail',
+    'Never wire an LED directly to a GPIO pin without the 220 Ω resistor.',
+    ledGrp, [-8.2, 1.4, 4.6]);
+
+  // 10. Manual Flush / Cleaner-Pause Push Switch (mounted on left wall!)
+  const btnGrp = new THREE.Group();
+  btnGrp.position.set(-9.15, 2.5, 1.2);
+  const btnBase = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 1.4), M.icBlack);
+  const btnCap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.7, 18), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 }));
+  btnCap.rotation.z = Math.PI / 2; btnCap.position.x = -0.4;
+  btnGrp.add(btnBase, btnCap);
+  registerItem(10, 'button', 'Manual Button', '10. Manual Override / Cleaner Button',
+    'Press once for an extra manual flush. Hold 5 s in V1 to trigger 10-minute Cleaner Pause Mode so janitors never get sprayed while scrubbing!',
+    'Leg 1 → ESP32 D33 (uses INPUT_PULLUP)\nLeg 2 → Common GND Rail',
+    'No external resistor required — ESP32 enables its internal pull-up in firmware.',
+    btnGrp, [-10.6, 3.2, 1.2]);
+
+  // 11. 6V Bistable Latching Solenoid Valve (BELOW box floor — wet zone!)
+  const valveGrp = new THREE.Group();
+  valveGrp.position.set(1.8, -6.5, -0.2);
+  const vPipe = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 4.6, 20), M.brass);
+  vPipe.rotation.z = Math.PI / 2; valveGrp.add(vPipe);
+  const vBlk = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.9, 3.0), M.plastic);
+  vBlk.castShadow = true; valveGrp.add(vBlk);
+  const vCoil = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.1, 22), M.copper);
+  vCoil.position.set(0, 1.85, 0); valveGrp.add(vCoil);
+  registerItem(11, 'valve', '6V Latch Valve', '11. ½" 6V Bistable Latching Water Valve',
+    'Sits BELOW the sealed electronics box (wet zone!). Clicks OPEN on +6V 45 ms pulse, clicks SHUT on −6V 45 ms pulse, holds with 0 mA!',
+    'Coil Wire 1 ← DRV8837 OUT1\nCoil Wire 2 ← DRV8837 OUT2\n(Swap wires if mouth-blow test is reversed!)',
+    'Check IN arrow / internal mesh filter side! Never power continuously (> 100 ms).',
+    valveGrp, [1.8, -8.3, 0.4]);
+
+  // 12. ZJ-S201 Water Flow Sensor (inline right after valve!)
+  const flowGrp = new THREE.Group();
+  flowGrp.position.set(7.1, -6.5, -0.2);
+  const fBody = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.3, 2.3), M.plastic);
+  fBody.castShadow = true; flowGrp.add(fBody);
+  const fPipe = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.0, 5.0, 20), M.plastic);
+  fPipe.rotation.z = Math.PI / 2; flowGrp.add(fPipe);
+  const fCap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.6, 18), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }));
+  fCap.position.y = 1.25; flowGrp.add(fCap);
+  registerItem(12, 'flow', 'ZJ-S201 Flow', '12. ZJ-S201 ½" Water Flow Sensor',
+    'Internal paddle wheel spins as water flows, sending digital pulses to count exact milliliters per flush + detect empty rooftop tanks or stuck-valve leaks!',
+    'Red → +6V Rail  |  Black → GND Rail\nYellow → 10kΩ + 10kΩ divider → ESP32 D34',
+    'Use the 10kΩ / 10kΩ resistor divider so 6V pulses drop safely to ~3.0V before hitting GPIO 34!',
+    flowGrp, [7.1, -8.3, 0.4]);
+
+  // Connect brass pipe segment joining valve -> flow sensor + label
+  const joinPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 2.4, 18), M.brass);
+  joinPipe.rotation.z = Math.PI / 2;
+  joinPipe.position.set(4.45, -6.5, -0.2);
+  scene.add(joinPipe);
+
+  // ---------------- 3D COLOR-CODED WIRE HARNESS ----------------
+  const wires = []; // { mesh, group, pts, curve, mat, baseColor }
+  function addWire(groupName, colorHex, pts, radius = 0.085) {
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.28);
+    const mat = new THREE.MeshStandardMaterial({
+      color: colorHex, roughness: 0.35, metalness: 0.1,
+      emissive: colorHex, emissiveIntensity: 0.06,
+      transparent: true, opacity: 1.0
+    });
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 32, radius, 8, false), mat);
+    mesh.castShadow = false;
+    scene.add(mesh);
+    wires.push({ mesh, group: groupName, curve, mat, colorHex });
+  }
+
+  // POWER RAILS (+6V Red, +3.3V Orange, GND Charcoal)
+  addWire('power', 0xef4444, [[3.4, -0.9, -1.2], [2.4, -1.8, 0.2], [2.3, -2.5, 1.0]], 0.105);   // 4xAA + -> +6V rail
+  addWire('power', 0xef4444, [[2.3, -2.5, 1.0], [3.0, -2.1, 2.0]], 0.095);                     // +6V -> Cap +
+  addWire('power', 0xef4444, [[0.8, -2.5, 1.0], [0.2, -1.2, 0.8], [-0.4, 1.4, 0.8]], 0.095);  // +6V -> DRV VM
+  addWire('power', 0xef4444, [[-5.6, -2.5, 1.0], [-6.65, -2.0, -2.4], [-6.65, -0.2, -2.4]], 0.095); // +6V -> ESP VIN
+
+  addWire('power', 0xf97316, [[-6.65, 0.4, -2.35], [-6.4, -1.4, 1.5], [-5.6, -2.5, 1.5]], 0.08); // ESP 3V3 -> 3V3 rail
+  addWire('power', 0xf97316, [[-5.2, -2.5, 1.5], [-6.2, 2.6, 3.6], [-6.2, 4.4, 4.0]], 0.075);    // 3V3 -> OLED
+  addWire('power', 0xf97316, [[-2.0, -2.5, 1.5], [-1.8, 2.6, 3.6], [-1.8, 4.6, 4.0]], 0.075);    // 3V3 -> VL53L1X
+  addWire('power', 0xf97316, [[-0.2, -2.5, 1.5], [0.1, -0.5, 1.1], [0.2, 1.4, 1.0]], 0.075);     // 3V3 -> DRV VCC
+
+  addWire('power', 0x0f172a, [[4.2, -0.9, -1.1], [3.5, -2.3, 2.8], [2.2, -2.5, 2.8]], 0.105);   // 4xAA - -> GND rail
+  addWire('power', 0x0f172a, [[2.2, -2.5, 2.8], [3.4, -2.0, 2.5]], 0.09);                      // Cap - -> GND
+  addWire('power', 0x0f172a, [[-4.8, -2.5, 2.8], [-6.9, -1.5, -2.2], [-6.9, -0.8, -2.2]], 0.085); // ESP GND
+  addWire('power', 0x0f172a, [[-0.5, -2.5, 2.8], [0.6, -1.1, 1.1]], 0.075);                    // DRV GND
+  addWire('power', 0x0f172a, [[-5.6, -2.5, 2.8], [-5.4, 2.8, 3.9], [-5.4, 4.4, 4.0]], 0.07);   // OLED GND
+  addWire('power', 0x0f172a, [[-1.3, -2.5, 2.8], [-1.1, 2.8, 3.9], [-1.1, 4.6, 4.0]], 0.07);   // VL53L1X GND
+
+  // I2C BUS (SDA Blue D21, SCL Teal D22)
+  addWire('i2c', 0x3b82f6, [[-1.95, 2.0, -2.2], [-1.2, 3.6, 1.2], [-0.9, 4.6, 4.0]], 0.08);
+  addWire('i2c', 0x3b82f6, [[-0.9, 4.6, 4.0], [-3.2, 4.7, 3.7], [-4.9, 4.4, 4.0]], 0.08);
+  addWire('i2c', 0x14b8a6, [[-1.95, 2.6, -2.2], [-0.8, 3.9, 1.4], [-0.5, 4.6, 4.0]], 0.08);
+  addWire('i2c', 0x14b8a6, [[-0.5, 4.6, 4.0], [-3.2, 4.2, 3.5], [-4.5, 4.4, 4.0]], 0.08);
+
+  // VALVE CONTROL (Magenta/Pink D25/D26/D27 + Amber OUT1/OUT2 through gland!)
+  addWire('valve', 0xd946ef, [[-1.95, 0.8, -2.2], [-0.7, 0.9, -0.5], [0.8, 1.4, 0.95]], 0.08);
+  addWire('valve', 0xd946ef, [[-1.95, 0.2, -2.2], [-0.5, 0.4, -0.4], [1.3, 1.4, 0.95]], 0.08);
+  addWire('valve', 0xd946ef, [[-1.95, -0.4, -2.2], [-0.3, -0.3, -0.2], [1.7, 1.4, 0.95]], 0.08);
+  addWire('valve', 0xd946ef, [[-0.3, -1.3, 1.8], [0.9, -0.6, 1.4], [1.7, 1.2, 1.05]], 0.055);  // 10k pull-down
+  addWire('valve', 0xf59e0b, [[0.3, -1.1, 0.8], [1.8, -2.6, 0.2], [1.8, -4.6, -0.1]], 0.095);  // OUT1 -> Valve
+  addWire('valve', 0xb45309, [[1.3, -1.1, 0.8], [2.4, -2.6, 0.2], [2.1, -4.6, -0.2]], 0.095);  // OUT2 -> Valve
+
+  // IO: Button (D33), LED (D18 -> 220 -> LED), Flow Sensor (D34 <- ZJ-S201 via gland)
+  addWire('io', 0xa855f7, [[-6.65, 1.6, -2.2], [-8.6, 2.0, -0.3], [-8.8, 2.5, 1.0]], 0.075);   // D33 -> Btn
+  addWire('io', 0x0f172a, [[-8.8, 2.1, 1.2], [-7.4, -1.8, 2.2], [-6.6, -2.5, 2.8]], 0.065);    // Btn -> GND
+  addWire('io', 0xa855f7, [[-1.95, -1.0, -2.2], [-4.5, -1.5, 1.0], [-5.0, -1.2, 2.4]], 0.07);  // D18 -> 220
+  addWire('io', 0xa855f7, [[-7.0, -1.2, 2.4], [-8.1, -0.5, 3.8], [-8.2, 0.1, 4.1]], 0.07);     // 220 -> LED+
+  addWire('io', 0x0f172a, [[-8.2, -0.1, 4.1], [-7.2, -2.0, 3.2], [-6.6, -2.5, 2.8]], 0.065);   // LED- -> GND
+  // Flow sensor harness through bottom gland
+  addWire('io', 0xfacc15, [[7.1, -5.2, -0.2], [4.0, -4.4, 0.2], [2.5, -3.2, 0.2], [-1.0, -2.1, 0.2], [-6.65, -1.4, -2.2]], 0.075);
+  addWire('io', 0xef4444, [[7.2, -5.3, -0.4], [4.2, -4.6, 0.0], [2.3, -2.5, 1.0]], 0.065);
+  addWire('io', 0x0f172a, [[7.0, -5.3, 0.0], [3.9, -4.5, 0.4], [2.2, -2.5, 2.8]], 0.065);
+
+  // ---------------- ANIMATED PULSE BEADS ----------------
+  const pulseBeads = [];
+  for (let i = 0; i < 6; i++) {
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+    b.visible = false; scene.add(b); pulseBeads.push(b);
+  }
+  let pulseOn = false, pulseT = 0;
+
+  // ---------------- UI WIRING ----------------
+  const compList = document.getElementById('comp-list');
+  const insTitle = document.getElementById('ins-title');
+  const insRole  = document.getElementById('ins-role');
+  const insPins  = document.getElementById('ins-pins');
+  const insWarn  = document.getElementById('ins-warn');
+  const labelsLayer = document.getElementById('labels-layer');
+  let selectedId = 'esp32', labelsOn = true, lidMode = 0;
+
+  const labelEls = {};
+  labelAnchors.forEach(a => {
+    const el = document.createElement('div');
+    el.className = 'pin-label';
+    el.innerHTML = `<span class="pin-num">${a.num}</span>${a.shortName}`;
+    el.addEventListener('click', () => selectItem(a.id));
+    labelsLayer.appendChild(el);
+    labelEls[a.id] = el;
+  });
+
+  function selectItem(id, openSheet = true) {
+    selectedId = id;
+    const it = items.find(x => x.id === id);
+    if (!it) return;
+    insTitle.textContent = it.fullTitle;
+    insRole.textContent = it.role;
+    insPins.innerHTML = it.pins.replace(/\n/g, '<br>');
+    insWarn.textContent = it.warn;
+    document.querySelectorAll('.comp-item').forEach(e => e.classList.toggle('active', e.dataset.id === id));
+    Object.keys(labelEls).forEach(k => labelEls[k].classList.toggle('selected', k === id));
+    if (openSheet && window.innerWidth <= 820) {
+      document.querySelector('.sidebar').classList.add('mobile-open');
+      document.querySelector('.legend').classList.remove('mobile-open');
+      document.getElementById('toggle-inspector')?.classList.add('active');
+      document.getElementById('toggle-legend')?.classList.remove('active');
+    }
+  }
+
+  document.getElementById('toggle-inspector')?.addEventListener('click', (e) => {
+    const sb = document.querySelector('.sidebar');
+    const lg = document.querySelector('.legend');
+    const open = sb.classList.toggle('mobile-open');
+    e.currentTarget.classList.toggle('active', open);
+    if (open) { lg.classList.remove('mobile-open'); document.getElementById('toggle-legend')?.classList.remove('active'); }
+  });
+  document.getElementById('toggle-legend')?.addEventListener('click', (e) => {
+    const lg = document.querySelector('.legend');
+    const sb = document.querySelector('.sidebar');
+    const open = lg.classList.toggle('mobile-open');
+    e.currentTarget.classList.toggle('active', open);
+    if (open) { sb.classList.remove('mobile-open'); document.getElementById('toggle-inspector')?.classList.remove('active'); }
+  });
+
+  items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'comp-item' + (it.id === 'esp32' ? ' active' : '');
+    row.dataset.id = it.id;
+    row.innerHTML = `<span class="idx">${it.num}</span><div class="meta"><b>${it.shortName}</b><span>${it.fullTitle.replace(/^\d+\.\s*/, '')}</span></div>`;
+    row.addEventListener('click', () => selectItem(it.id));
+    compList.appendChild(row);
+  });
+  selectItem('esp32', false);
+
+  // Click raycasting in 3D
+  const rc = new THREE.Raycaster(), ptr = new THREE.Vector2();
+  let down = null;
+  renderer.domElement.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+    ptr.x = (e.clientX / window.innerWidth) * 2 - 1;
+    ptr.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    rc.setFromCamera(ptr, camera);
+    const hits = rc.intersectObjects(items.map(i => i.group), true);
+    if (hits.length && hits[0].object.userData.compId) selectItem(hits[0].object.userData.compId);
+  });
+
+  // Wire filter
+  document.querySelectorAll('.wf').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.wf').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.wf;
+      wires.forEach(w => {
+        const show = (f === 'all' || w.group === f);
+        w.mat.opacity = show ? 1.0 : 0.08;
+        w.mat.emissiveIntensity = show && f !== 'all' ? 0.55 : 0.06;
+      });
+    });
+  });
+
+  document.getElementById('btn-pulse').addEventListener('click', e => {
+    pulseOn = !pulseOn; pulseT = 0;
+    e.target.classList.toggle('active', pulseOn);
+    e.target.textContent = pulseOn ? '■ Stop Pulse' : '⚡ Animate Open Pulse';
+    updateOled(pulseOn ? 'PRE_WET' : 'IDLE', pulseOn ? '46 cm' : '120 cm', pulseOn ? 'OPEN' : 'SHUT', pulseOn ? '120 mL' : '0 mL');
+    M.ledGlow.color.setHex(pulseOn ? 0x38bdf8 : 0x22c55e);
+    M.ledGlow.emissive.setHex(pulseOn ? 0x38bdf8 : 0x22c55e);
+    pulseBeads.forEach(b => b.visible = pulseOn);
+  });
+
+  document.getElementById('btn-labels').addEventListener('click', e => {
+    labelsOn = !labelsOn;
+    e.target.classList.toggle('active', labelsOn);
+    labelsLayer.style.display = labelsOn ? 'block' : 'none';
+  });
+
+  document.getElementById('btn-lid').addEventListener('click', e => {
+    lidMode = (lidMode + 1) % 3;
+    const names = ['Lid: Open', 'Lid: Ghost', 'Lid: Closed'];
+    e.target.textContent = names[lidMode];
+    gTop.visible = gBot.visible = (lidMode !== 0);
+    if (lidMode === 0) lid.visible = false;
+    else if (lidMode === 1) { lid.visible = true; M.boxLid.opacity = 0.22; }
+    else { lid.visible = true; M.boxLid.opacity = 0.94; }
+  });
+
+  const cams = {
+    iso:   { pos: [16, 10, 35],  tgt: [1.2, -0.4, 0] },
+    top:   { pos: [0, 32, 8],    tgt: [0, 0.5, 0] },
+    front: { pos: [-1, 1.5, 33], tgt: [0.5, -0.5, 0] },
+    plumb: { pos: [12, -5, 22],  tgt: [3.8, -5.8, 0] },
+  };
+  let camAnim = null;
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const c = cams[btn.dataset.cam];
+      camAnim = { fp: camera.position.clone(), tp: new THREE.Vector3(...c.pos), ft: controls.target.clone(), tt: new THREE.Vector3(...c.tgt), t: 0 };
+    });
+  });
+
+  // 2D Schematic modal
+  const modal = document.getElementById('schematic-modal');
+  document.getElementById('btn-sch').addEventListener('click', () => modal.classList.add('open'));
+  document.getElementById('sch-close').addEventListener('click', () => modal.classList.remove('open'));
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+  // ---------------- RENDER LOOP ----------------
+  const proj = new THREE.Vector3();
+  const clock = new THREE.Clock();
+  const pulseWires = wires.filter(w => w.group === 'valve');
+
+  function updateLabels() {
+    if (!labelsOn) return;
+    const hw = window.innerWidth / 2, hh = window.innerHeight / 2;
+    labelAnchors.forEach(a => {
+      proj.copy(a.pos).project(camera);
+      const el = labelEls[a.id];
+      if (proj.z > 1) { el.style.display = 'none'; return; }
+      el.style.display = 'flex';
+      el.style.left = (proj.x * hw + hw) + 'px';
+      el.style.top  = (-proj.y * hh + hh) + 'px';
+    });
+  }
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (camAnim) {
+      camAnim.t = Math.min(1, camAnim.t + dt * 2.2);
+      const e = 1 - Math.pow(1 - camAnim.t, 3);
+      camera.position.lerpVectors(camAnim.fp, camAnim.tp, e);
+      controls.target.lerpVectors(camAnim.ft, camAnim.tt, e);
+      if (camAnim.t >= 1) camAnim = null;
+    }
+    if (pulseOn) {
+      pulseT = (pulseT + dt * 0.7) % 1;
+      pulseBeads.forEach((b, i) => {
+        const w = pulseWires[i % pulseWires.length];
+        if (w) b.position.copy(w.curve.getPointAt((pulseT + i * 0.12) % 1));
+      });
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    updateLabels();
+  }
+  animate();
+
+  window.__inside = {
+    setCam(k) {
+      const c = cams[k];
+      camera.position.set(...c.pos);
+      controls.target.set(...c.tgt);
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabels();
+    },
+    openSch() { modal.classList.add('open'); },
+    setLabels(on) { labelsOn = on; labelsLayer.style.display = on ? 'block' : 'none'; updateLabels(); }
+  };
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>

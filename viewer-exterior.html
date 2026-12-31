@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Flushit v0.1 — Interactive 3D Product Viewer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: rgba(15, 23, 42, 0.84);
+    --border: rgba(148, 163, 184, 0.25);
+    --accent: #38bdf8;
+    --accent2: #10b981;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #dfe7ef; font-family: "Noto Sans", "Liberation Sans", system-ui, sans-serif; color: var(--text); }
+  #canvas-wrap { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+
+  /* Header chip */
+  .top-left {
+    position: fixed; top: 14px; left: 14px;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; max-width: 310px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+  }
+  .top-left h1 { font-size: 14px; font-weight: 700; letter-spacing: 0.2px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  .top-left p { font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.38; }
+
+  /* Live simulation HUD */
+  .hud {
+    position: fixed; top: 14px; right: 14px;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 14px; width: 256px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.22);
+  }
+  .hud-title { font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--accent); font-weight: 700; margin-bottom: 6px; }
+  .hud-row { display: flex; justify-content: space-between; font-size: 11.5px; padding: 2.5px 0; border-bottom: 1px solid rgba(148,163,184,0.12); }
+  .hud-row:last-child { border-bottom: none; }
+  .hud-row span:first-child { color: var(--muted); }
+  .hud-row b { font-variant-numeric: tabular-nums; color: #f8fafc; }
+  .state-pill { padding: 1px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 700; background: #334155; color: #f8fafc; }
+
+  /* Bottom control bar */
+  .controls {
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%);
+    background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 7px 10px; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+    max-width: calc(100vw - 20px); overflow-x: auto;
+    box-shadow: 0 12px 36px rgba(15, 23, 42, 0.3);
+  }
+  .ctrl-group { display: flex; align-items: center; gap: 6px; }
+  .ctrl-label { font-size: 9.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; }
+  input[type="range"] { width: 88px; accent-color: var(--accent); cursor: pointer; }
+  button {
+    background: rgba(51, 65, 85, 0.85); color: #f1f5f9;
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 7px; padding: 5px 8px; font-size: 10px; font-weight: 600;
+    cursor: pointer; transition: 0.15s ease; white-space: nowrap;
+  }
+  button:hover { background: #475569; border-color: var(--accent); }
+  button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  button.primary { background: var(--accent2); color: #052e16; border-color: #34d399; }
+  button.primary:hover { background: #34d399; }
+  .divider { width: 1px; height: 22px; background: rgba(148,163,184,0.25); }
+
+  /* Part info card (bottom left) */
+  .part-card {
+    position: fixed; left: 14px; bottom: 84px; width: 280px;
+    background: var(--panel); backdrop-filter: blur(12px);
+    border: 1px solid var(--border); border-radius: 11px;
+    padding: 9px 12px; font-size: 11px; line-height: 1.42;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+  }
+  .part-card b { color: var(--accent); display: block; font-size: 11.5px; margin-bottom: 2px; }
+  .part-list { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    font-size: 9.5px; padding: 2px 6px; border-radius: 6px;
+    background: rgba(30,41,59,0.9); border: 1px solid rgba(148,163,184,0.2);
+    color: #cbd5e1; cursor: pointer;
+  }
+  .chip:hover, .chip.active { background: rgba(56,189,248,0.2); border-color: var(--accent); color: #fff; }
+
+  /* Mobile adaptive controls */
+  .mobile-toggles { display: none; position: fixed; top: 10px; right: 10px; z-index: 16; gap: 6px; }
+  .mobile-toggles button { padding: 7px 10px; font-size: 11px; border-radius: 999px; background: var(--panel); backdrop-filter: blur(12px); color: #f8fafc; }
+  .mobile-toggles button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
+  @media (max-width: 760px) {
+    .top-left { top: 10px; left: 10px; padding: 7px 11px; max-width: calc(100vw - 156px); border-radius: 10px; }
+    .top-left h1 { font-size: 12px; }
+    .top-left p { display: none; }
+    .mobile-toggles { display: flex; }
+    .hud { display: none; top: 52px; right: 10px; width: min(256px, calc(100vw - 20px)); z-index: 15; }
+    .hud.mobile-open { display: block; }
+    .part-card { display: none; left: 10px; right: 10px; bottom: calc(66px + env(safe-area-inset-bottom)); width: auto; max-height: 36vh; overflow-y: auto; z-index: 15; }
+    .part-card.mobile-open { display: block; }
+    .controls { bottom: calc(8px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 7px 9px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .controls::-webkit-scrollbar { display: none; }
+    .controls button { padding: 7px 10px; font-size: 11px; }
+    input[type="range"] { width: 72px; }
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div class="top-left">
+  <h1><span class="dot"></span>Flushit Retrofit — 3D Prototype View</h1>
+  <p>Drag to orbit · Scroll to zoom · Right-drag to pan. Scale: <b>120 × 95 × 85 mm</b> sealed pod mounted inline on a ½&quot; vertical inlet pipe.</p>
+</div>
+
+<div class="mobile-toggles" id="mobile-toggles">
+  <button id="toggle-hud" type="button">HUD</button>
+  <button id="toggle-parts" type="button">Parts</button>
+</div>
+
+<div class="hud">
+  <div class="hud-title">Live Cycle Telemetry</div>
+  <div class="hud-row"><span>State</span><span class="state-pill" id="hud-state">IDLE</span></div>
+  <div class="hud-row"><span>Sensor Distance</span><b id="hud-dist">&gt; 120 cm</b></div>
+  <div class="hud-row"><span>Magnetic Valve</span><b id="hud-valve">CLOSED (0 mA)</b></div>
+  <div class="hud-row"><span>Water Used</span><b id="hud-water">0.00 L</b></div>
+  <div class="hud-row"><span>Explode View</span><b id="hud-explode">0%</b></div>
+</div>
+
+<div class="part-card" id="part-card">
+  <b id="part-title">Click any part (or chip below)</b>
+  <span id="part-desc">Inspect how the lower wet plumbing half stays completely isolated from the upper sealed battery &amp; electronics pod.</span>
+  <div class="part-list" id="part-chips"></div>
+</div>
+
+<div class="controls">
+  <div class="ctrl-group">
+    <span class="ctrl-label">Explode</span>
+    <input id="explode-slider" type="range" min="0" max="100" value="0">
+  </div>
+  <div class="divider"></div>
+  <button id="btn-sim" class="primary">▶ Simulate Visit</button>
+  <button id="btn-xray">X-Ray Shell</button>
+  <button id="btn-iso">Unit Only</button>
+  <button id="btn-cone" class="active">Sensor Zone</button>
+  <div class="divider"></div>
+  <button data-cam="hero" class="cam-btn active">3/4 Hero</button>
+  <button data-cam="front" class="cam-btn">Front</button>
+  <button data-cam="side" class="cam-btn">Side Pipe</button>
+  <button data-cam="inside" class="cam-btn">Inside PCB</button>
+  <button data-cam="exploded" class="cam-btn">Exploded</button>
+  <div class="divider"></div>
+  <button id="btn-glb">⬇ Export .GLB (Blender)</button>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./vendor/OrbitControls.js"></script>
+<script src="./vendor/GLTFExporter.js"></script>
+<script>
+(() => {
+  // ---------------- SCENE & RENDERER ----------------
+  const wrap = document.getElementById('canvas-wrap');
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xe6edf4);
+  scene.fog = new THREE.Fog(0xe6edf4, 150, 320);
+
+  const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.5, 500);
+  camera.position.set(66, 16, 126);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.92;
+  wrap.appendChild(renderer.domElement);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.06;
+  controls.target.set(0, 1, 11);
+  controls.maxDistance = 240;
+  controls.minDistance = 14;
+
+  // ---------------- PROCEDURAL STUDIO ENVIRONMENT MAP (Rich metal contrast) ----------------
+  (function makeStudioEnv() {
+    const faceSize = 128;
+    const canvases = [];
+    for (let i = 0; i < 6; i++) {
+      const c = document.createElement('canvas');
+      c.width = c.height = faceSize;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, faceSize);
+      if (i === 2) {
+        grad.addColorStop(0, '#f8fafc'); grad.addColorStop(1, '#94a3b8');
+      } else if (i === 3) {
+        grad.addColorStop(0, '#334155'); grad.addColorStop(1, '#64748b');
+      } else {
+        grad.addColorStop(0, '#cbd5e1');
+        grad.addColorStop(0.45, '#64748b');
+        grad.addColorStop(0.55, '#334155');
+        grad.addColorStop(1, '#475569');
+      }
+      g.fillStyle = grad; g.fillRect(0, 0, faceSize, faceSize);
+      if (i === 0 || i === 4) {
+        g.fillStyle = 'rgba(255,255,255,0.92)';
+        g.fillRect(18, 16, 92, 24);
+      }
+      canvases.push(c);
+    }
+    const cube = new THREE.CubeTexture(canvases);
+    cube.needsUpdate = true;
+    cube.encoding = THREE.sRGBEncoding;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromCubemap(cube).texture;
+    pmrem.dispose();
+  })();
+
+  // ---------------- LIGHTING ----------------
+  scene.add(new THREE.HemisphereLight(0xf1f5f9, 0x64748b, 0.45));
+
+  const keyLight = new THREE.DirectionalLight(0xffffff, 0.88);
+  keyLight.position.set(48, 72, 66);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.near = 10;
+  keyLight.shadow.camera.far = 220;
+  const s = 68;
+  keyLight.shadow.camera.left = -s; keyLight.shadow.camera.right = s;
+  keyLight.shadow.camera.top = s; keyLight.shadow.camera.bottom = -s;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.25);
+  fillLight.position.set(-55, 28, 35);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.30);
+  rimLight.position.set(-10, 45, -35);
+  scene.add(rimLight);
+
+  // ---------------- PROCEDURAL TEXTURES ----------------
+  function makeTileTexture(w, h, cols, rows, bg, grout) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const g = c.getContext('2d');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.strokeStyle = grout; g.lineWidth = 3;
+    for (let i = 0; i <= cols; i++) {
+      const x = (i / cols) * w;
+      g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke();
+    }
+    for (let j = 0; j <= rows; j++) {
+      const y = (j / rows) * h;
+      g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    tex.encoding = THREE.sRGBEncoding;
+    return tex;
+  }
+
+  // ---------------- MATERIALS ----------------
+  const matWallTile = new THREE.MeshStandardMaterial({
+    map: makeTileTexture(512, 512, 4, 6, '#cfd8e3', '#94a3b8'),
+    roughness: 0.48, metalness: 0.04
+  });
+  const matFloorTile = new THREE.MeshStandardMaterial({
+    map: makeTileTexture(512, 512, 6, 6, '#b0becd', '#7e90a5'),
+    roughness: 0.58, metalness: 0.05
+  });
+  const matCeramic = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff, roughness: 0.14, metalness: 0.02,
+    clearcoat: 0.85, clearcoatRoughness: 0.08
+  });
+  const matChrome = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.16 });
+  const matBrushedSteel = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.84, roughness: 0.30 });
+  const matBrass = new THREE.MeshStandardMaterial({ color: 0xc59a45, metalness: 0.86, roughness: 0.28 });
+  const matCopper = new THREE.MeshStandardMaterial({ color: 0xc86d3b, metalness: 0.88, roughness: 0.26 });
+  const matValveBody = new THREE.MeshStandardMaterial({ color: 0x26323d, roughness: 0.48, metalness: 0.25 });
+  const matRubber = new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.86, metalness: 0.05 });
+  const matShellWhite = new THREE.MeshPhysicalMaterial({
+    color: 0xf8fafc, roughness: 0.26, metalness: 0.04,
+    clearcoat: 0.35, clearcoatRoughness: 0.22,
+    transparent: false, opacity: 1.0
+  });
+  const matShellRear = new THREE.MeshStandardMaterial({
+    color: 0xe9eef4, roughness: 0.34, metalness: 0.05,
+    transparent: false, opacity: 1.0
+  });
+  const matSensorLens = new THREE.MeshPhysicalMaterial({
+    color: 0x0b1220, roughness: 0.08, metalness: 0.15,
+    clearcoat: 1.0, clearcoatRoughness: 0.04
+  });
+  const matPCB = new THREE.MeshStandardMaterial({ color: 0x0f6a44, roughness: 0.42, metalness: 0.18 });
+  const matIC = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.55, metalness: 0.35 });
+  const matShield = new THREE.MeshStandardMaterial({ color: 0xbec7d2, metalness: 0.85, roughness: 0.25 });
+  const matBatteryBody = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.65, roughness: 0.32 });
+  const matBatteryTop = new THREE.MeshStandardMaterial({ color: 0xb87333, metalness: 0.85, roughness: 0.25 });
+  const matVent = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45, metalness: 0.1 });
+  const matCapBlue = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.35, metalness: 0.2 });
+  const matLed = new THREE.MeshStandardMaterial({
+    color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.8, roughness: 0.2
+  });
+
+  // Helper: rounded rectangle THREE.Shape
+  function roundedRectShape(w, h, r) {
+    const s = new THREE.Shape();
+    const hw = w / 2, hh = h / 2;
+    s.moveTo(-hw + r, -hh);
+    s.lineTo(hw - r, -hh);
+    s.quadraticCurveTo(hw, -hh, hw, -hh + r);
+    s.lineTo(hw, hh - r);
+    s.quadraticCurveTo(hw, hh, hw - r, hh);
+    s.lineTo(-hw + r, hh);
+    s.quadraticCurveTo(-hw, hh, -hw, hh - r);
+    s.lineTo(-hw, -hh + r);
+    s.quadraticCurveTo(-hw, -hh, -hw + r, -hh);
+    return s;
+  }
+
+  // ---------------- ENVIRONMENT GROUP (Wall + Floor + Urinal) ----------------
+  const envGroup = new THREE.Group();
+  envGroup.name = 'Washroom_Environment';
+  scene.add(envGroup);
+
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(150, 140), matWallTile);
+  wall.position.set(0, 12, 0);
+  wall.receiveShadow = true;
+  envGroup.add(wall);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(150, 120), matFloorTile);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(0, -58, 60);
+  floor.receiveShadow = true;
+  envGroup.add(floor);
+
+  // Urinal (clean sculpted ceramic wall-mounted bowl)
+  const urinalGroup = new THREE.Group();
+  urinalGroup.name = 'Ceramic_Urinal';
+  envGroup.add(urinalGroup);
+
+  // Back plate against wall
+  const uBackShape = roundedRectShape(34, 48, 7);
+  const uBack = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(uBackShape, { depth: 6, bevelEnabled: true, bevelThickness: 1.4, bevelSize: 1.2, bevelSegments: 5 }),
+    matCeramic
+  );
+  uBack.position.set(0, -22, 0);
+  uBack.castShadow = true; uBack.receiveShadow = true;
+  urinalGroup.add(uBack);
+
+  // Side cheeks
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(4.2, 42, 22), matCeramic);
+    cheek.position.set(side * 15, -23, 14);
+    cheek.castShadow = true; cheek.receiveShadow = true;
+    urinalGroup.add(cheek);
+    const cheekRound = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 42, 18), matCeramic);
+    cheekRound.position.set(side * 15, -23, 25);
+    cheekRound.castShadow = true;
+    urinalGroup.add(cheekRound);
+  }
+
+  // Lower curved basin bowl (half sphere + lip)
+  const basinOuter = new THREE.Mesh(
+    new THREE.SphereGeometry(17.1, 32, 20, 0, Math.PI * 2, Math.PI * 0.48, Math.PI * 0.52),
+    matCeramic
+  );
+  basinOuter.scale.set(1, 0.78, 1.05);
+  basinOuter.position.set(0, -34, 11);
+  basinOuter.castShadow = true; basinOuter.receiveShadow = true;
+  urinalGroup.add(basinOuter);
+
+  const frontLip = new THREE.Mesh(new THREE.TorusGeometry(15.3, 2.2, 16, 32, Math.PI), matCeramic);
+  frontLip.rotation.x = Math.PI / 2;
+  frontLip.position.set(0, -34, 11);
+  frontLip.scale.set(1, 1.08, 1.2);
+  frontLip.castShadow = true;
+  urinalGroup.add(frontLip);
+
+  // Inner dark shadow basin recess
+  const innerPool = new THREE.Mesh(
+    new THREE.CylinderGeometry(11.5, 6.5, 1, 28),
+    new THREE.MeshStandardMaterial({ color: 0xe6eef5, roughness: 0.2 })
+  );
+  innerPool.position.set(0, -40.5, 13.5);
+  innerPool.receiveShadow = true;
+  urinalGroup.add(innerPool);
+
+  // Top rim cap
+  const topRim = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedRectShape(34, 24, 6), { depth: 3.6, bevelEnabled: true, bevelThickness: 0.9, bevelSize: 0.9, bevelSegments: 4 }),
+    matCeramic
+  );
+  topRim.rotation.x = Math.PI / 2;
+  topRim.position.set(0, 2.4, 12.2);
+  topRim.castShadow = true; topRim.receiveShadow = true;
+  urinalGroup.add(topRim);
+
+  // Stainless drain strainer grate
+  const drain = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.6, 24), matChrome);
+  drain.position.set(0, -39.9, 13.5);
+  urinalGroup.add(drain);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.8, 10), matRubber);
+    hole.position.set(Math.cos(a) * 1.5, -39.8, 13.5 + Math.sin(a) * 1.5);
+    urinalGroup.add(hole);
+  }
+
+  // Top chrome inlet spud collar
+  const spud = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 2.8, 28), matChrome);
+  spud.position.set(0, 3.8, 11);
+  spud.castShadow = true;
+  urinalGroup.add(spud);
+
+  // Upper supply pipe & wall flange + manual shutoff angle valve
+  const wallFlange = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.4, 1.0, 28), matChrome);
+  wallFlange.rotation.x = Math.PI / 2;
+  wallFlange.position.set(0, 44.5, 0.5);
+  wallFlange.castShadow = true;
+  envGroup.add(wallFlange);
+
+  const horizPipe = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 11, 22), matChrome);
+  horizPipe.rotation.x = Math.PI / 2;
+  horizPipe.position.set(0, 44.5, 5.5);
+  horizPipe.castShadow = true;
+  envGroup.add(horizPipe);
+
+  const elbowSphere = new THREE.Mesh(new THREE.SphereGeometry(1.9, 20, 16), matChrome);
+  elbowSphere.position.set(0, 44.5, 11);
+  envGroup.add(elbowSphere);
+
+  // Manual angle shutoff handle
+  const tapStem = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 3.2, 16), matChrome);
+  tapStem.rotation.z = Math.PI / 2;
+  tapStem.position.set(2.4, 44.5, 5.8);
+  envGroup.add(tapStem);
+  const tapHandle = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 5.2), matChrome);
+  tapHandle.position.set(4.1, 44.5, 5.8);
+  tapHandle.castShadow = true;
+  envGroup.add(tapHandle);
+
+  // Upper vertical pipe drop into retrofit assembly
+  const topDrop = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 9.5, 22), matChrome);
+  topDrop.position.set(0, 39.8, 11);
+  topDrop.castShadow = true;
+  envGroup.add(topDrop);
+
+  // Lower chrome spud pipe exit from retrofit assembly
+  const bottomPipe = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 7.6, 22), matChrome);
+  bottomPipe.position.set(0, 8.9, 11);
+  bottomPipe.castShadow = true;
+  envGroup.add(bottomPipe);
+
+  // ---------------- MODULAR RETROFIT DEVICE (EXACT EXPLODABLE PARTS) ----------------
+  const productRoot = new THREE.Group();
+  productRoot.name = 'Flushit_Retrofit_Unit';
+  scene.add(productRoot);
+
+  const explodableParts = [];
+  const partMeta = {};
+
+  function registerPart(id, group, title, desc, explodeVec) {
+    group.name = id;
+    group.userData = { id, basePos: group.position.clone(), explodeVec: new THREE.Vector3(...explodeVec) };
+    group.traverse(ch => { if (ch.isMesh) ch.userData.partId = id; });
+    productRoot.add(group);
+    explodableParts.push(group);
+    partMeta[id] = { title, desc };
+  }
+
+  // 1. Y-Strainer / Fine Mesh Debris Filter
+  const strainerGrp = new THREE.Group();
+  strainerGrp.position.set(0, 32.8, 11);
+  const sMain = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 4.4, 24), matBrass);
+  sMain.castShadow = true;
+  strainerGrp.add(sMain);
+  const sNutTop = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 1.1, 6), matBrass);
+  sNutTop.position.y = 2.4;
+  strainerGrp.add(sNutTop);
+  const sNutBot = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 1.1, 6), matBrass);
+  sNutBot.position.y = -2.4;
+  strainerGrp.add(sNutBot);
+  // Angled filter leg (solid hex-capped Y-strainer housing; mesh slides cleanly inside/out on explode)
+  const sLeg = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.72, 4.8, 20), matBrass);
+  sLeg.rotation.z = -Math.PI / 4;
+  sLeg.position.set(2.1, -1.5, 0);
+  sLeg.castShadow = true;
+  strainerGrp.add(sLeg);
+  const sCap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.9, 6), matBrass);
+  sCap.rotation.z = -Math.PI / 4;
+  sCap.position.set(3.8, -3.2, 0);
+  strainerGrp.add(sCap);
+  // Internal stainless mesh screen (visible when exploded)
+  const sMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.05, 1.05, 2.8, 14, 1, true),
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.7, roughness: 0.35, wireframe: true })
+  );
+  sMesh.rotation.z = -Math.PI / 4;
+  sMesh.position.set(2.0, -1.4, 0);
+  strainerGrp.add(sMesh);
+  registerPart('strainer', strainerGrp,
+    'Fine Mesh Debris Filter',
+    'Brass inline strainer with stainless steel mesh screen (80–100 mesh). Catches sand, rust, and Tripura iron flakes before they can jam the valve open.',
+    [0, 12, 0]);
+
+  // 2. 6V Bistable Latching Solenoid Valve Manifold
+  const valveGrp = new THREE.Group();
+  valveGrp.position.set(0, 24, 11);
+  const vBody = new THREE.Mesh(new THREE.BoxGeometry(5.8, 5.8, 5.4), matValveBody);
+  vBody.castShadow = true;
+  valveGrp.add(vBody);
+  const vTopPort = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 3.0, 22), matBrass);
+  vTopPort.position.y = 4.1;
+  valveGrp.add(vTopPort);
+  const vBotPort = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 3.0, 22), matBrass);
+  vBotPort.position.y = -4.1;
+  valveGrp.add(vBotPort);
+  // Copper coil + magnet frame mounted on side
+  const coilBobbin = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 3.8, 28), matCopper);
+  coilBobbin.rotation.z = Math.PI / 2;
+  coilBobbin.position.set(-4.3, 0, 0);
+  coilBobbin.castShadow = true;
+  valveGrp.add(coilBobbin);
+  const coilFrame = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.6, 4.4), matBrushedSteel);
+  coilFrame.position.set(-4.3, 0, 0);
+  coilFrame.scale.set(1, 0.22, 1.02);
+  valveGrp.add(coilFrame);
+  // Magnet latch cap
+  const magCap = new THREE.Mesh(new THREE.BoxGeometry(0.9, 3.6, 3.6), matIC);
+  magCap.position.set(-6.6, 0, 0);
+  valveGrp.add(magCap);
+  registerPart('valve', valveGrp,
+    '6V Magnetic Latching Valve',
+    'Uses a brief 45 ms forward pulse to click OPEN and a reversed pulse to click CLOSED. Permanent magnet holds state at 0 mA — ~45× less energy than ordinary valves!',
+    [0, 0, -5]);
+
+  // 3. Flow Limiter + One-Way Backflow Safety Valve (NRV)
+  const nrvGrp = new THREE.Group();
+  nrvGrp.position.set(0, 15.2, 11);
+  const nBody = new THREE.Mesh(new THREE.CylinderGeometry(2.25, 2.25, 4.6, 24), matBrass);
+  nBody.castShadow = true;
+  nrvGrp.add(nBody);
+  const flowRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.35, 12, 24), new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 }));
+  flowRing.rotation.x = Math.PI / 2;
+  flowRing.position.y = 1.0;
+  nrvGrp.add(flowRing);
+  const checkRing = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.38, 12, 24), matRubber);
+  checkRing.rotation.x = Math.PI / 2;
+  checkRing.position.y = -1.0;
+  nrvGrp.add(checkRing);
+  const nNut = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.1, 6), matBrass);
+  nNut.position.y = -2.2;
+  nrvGrp.add(nNut);
+  registerPart('nrv', nrvGrp,
+    'Flow Limiter & Backflow Valve',
+    'Green ring limits peak flow (~0.2 L/s) to prevent splashing and cut waste. Black one-way check valve stops dirty water from ever siphoning back into clean pipes.',
+    [0, -10.5, 0]);
+
+  // 4. Rear Sealed Enclosure Half
+  const rearGrp = new THREE.Group();
+  rearGrp.position.set(0, 24, 13.8);
+  const rearGeo = new THREE.ExtrudeGeometry(roundedRectShape(12.2, 9.4, 1.8), {
+    depth: 3.4, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.25, bevelSegments: 4
+  });
+  const rearShell = new THREE.Mesh(rearGeo, matShellRear);
+  rearShell.castShadow = true; rearShell.receiveShadow = true;
+  rearGrp.add(rearShell);
+  // Pipe clamp saddle behind rear shell
+  const clamp = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, 6.2, 20, 1, false, Math.PI, Math.PI), matBrushedSteel);
+  clamp.position.set(0, 0, -0.3);
+  rearGrp.add(clamp);
+  // Breathable moisture vent on top
+  const vent = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.45, 1.0), matVent);
+  vent.position.set(0, 5.0, 1.8);
+  rearGrp.add(vent);
+  registerPart('rear_shell', rearGrp,
+    'Rear Sealed Housing & Vent',
+    'Chemical-resistant rear body clamping cleanly onto the valve manifold, with a top breathable moisture-balance vent that prevents monsoon condensation fogging.',
+    [0, 0, 8]);
+
+  // 5. 4x AA Cylindrical Battery Drawer (cells clearly protruding forward out of thin backing tray)
+  const batGrp = new THREE.Group();
+  batGrp.position.set(3.2, 24, 16.0);
+  const tray = new THREE.Mesh(new THREE.BoxGeometry(4.8, 6.4, 0.75), matRubber);
+  tray.position.z = -0.35;
+  tray.castShadow = true;
+  batGrp.add(tray);
+  for (let i = 0; i < 4; i++) {
+    const bx = -1.6 + i * 1.06;
+    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 5.0, 20), matBatteryBody);
+    cell.position.set(bx, 0, 0.48);
+    cell.castShadow = true;
+    batGrp.add(cell);
+    const topBand = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 1.3, 20), matBatteryTop);
+    topBand.position.set(bx, i % 2 === 0 ? 1.85 : -1.85, 0.48);
+    batGrp.add(topBand);
+    const nub = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.28, 12), matChrome);
+    nub.position.set(bx, i % 2 === 0 ? 2.6 : -2.6, 0.48);
+    batGrp.add(nub);
+  }
+  registerPart('batteries', batGrp,
+    '4× AA Replaceable Battery Pack',
+    'Snap-in 6V dry-cell drawer accessible without touching plumbing. Ordinary alkaline works for Prototype Zero; lithium primary cells unlock 1.5–2+ years in V1.',
+    [15.5, 0, 14]);
+
+  // 6. Control PCB Assembly
+  const pcbGrp = new THREE.Group();
+  pcbGrp.position.set(-1.5, 24, 16.5);
+  const pcbBoard = new THREE.Mesh(new THREE.BoxGeometry(7.2, 6.6, 0.35), matPCB);
+  pcbBoard.castShadow = true;
+  pcbGrp.add(pcbBoard);
+  // RF shield / MCU block
+  const mcu = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 0.55), matShield);
+  mcu.position.set(-1.6, 1.3, 0.45);
+  pcbGrp.add(mcu);
+  // H-bridge driver IC
+  const hbridge = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.3), matIC);
+  hbridge.position.set(1.8, -1.6, 0.32);
+  pcbGrp.add(hbridge);
+  // Supercap / reserve electrolytic cylinder
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 1.7, 22), matCapBlue);
+  cap.rotation.x = Math.PI / 2;
+  cap.position.set(2.0, 1.4, 0.95);
+  pcbGrp.add(cap);
+  // Forward ToF laser sensor breakout
+  const tof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.3, 0.35), new THREE.MeshStandardMaterial({ color: 0x5b21b6, roughness: 0.4 }));
+  tof.position.set(-0.2, -0.5, 0.42);
+  pcbGrp.add(tof);
+  const eye1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.16, 14), matSensorLens);
+  eye1.rotation.x = Math.PI / 2; eye1.position.set(-0.5, -0.5, 0.62);
+  const eye2 = eye1.clone(); eye2.position.x = 0.1;
+  pcbGrp.add(eye1, eye2);
+  registerPart('pcb', pcbGrp,
+    'Control PCB & Distance Sensor',
+    'Coated circuit board uniting the onboard brain, 4-switch polarity reverser, ToF distance sensor, and reserve shutoff capacitor (keeps valve safe on battery loss).',
+    [-2.5, 0, 22]);
+
+  // 7. EPDM Rubber Gasket O-Ring
+  const gasketGrp = new THREE.Group();
+  gasketGrp.position.set(0, 24, 17.5);
+  const gOuter = roundedRectShape(11.9, 9.1, 1.6);
+  const gHole = roundedRectShape(10.8, 8.0, 1.2);
+  gOuter.holes.push(gHole);
+  const gasket = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(gOuter, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.1, bevelSegments: 2 }),
+    matRubber
+  );
+  gasketGrp.add(gasket);
+  registerPart('gasket', gasketGrp,
+    'Water-Tight Rubber Gasket',
+    'Thick flexible compression ring squeezed tightly between the front and rear shells to block washdown hose spray, humidity, and acidic cleaning fumes.',
+    [0, 0, 31]);
+
+  // 8. Front Rounded Shell + Brushed Steel Bezel + Sensor Window + LED + Button + Screws
+  const frontGrp = new THREE.Group();
+  frontGrp.position.set(0, 24, 18.0);
+  // Steel outer trim ring
+  const bezel = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedRectShape(12.5, 9.7, 1.9), { depth: 0.8, bevelEnabled: true, bevelThickness: 0.25, bevelSize: 0.2, bevelSegments: 4 }),
+    matBrushedSteel
+  );
+  bezel.castShadow = true;
+  frontGrp.add(bezel);
+  // Matte-white faceplate
+  const face = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(roundedRectShape(11.7, 8.9, 1.6), { depth: 1.4, bevelEnabled: true, bevelThickness: 0.35, bevelSize: 0.25, bevelSegments: 5 }),
+    matShellWhite
+  );
+  face.position.z = 0.25;
+  face.castShadow = true; face.receiveShadow = true;
+  frontGrp.add(face);
+  // Glossy dark sensor window
+  const lensFrame = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.85, 0.4, 32), matBrushedSteel);
+  lensFrame.rotation.x = Math.PI / 2;
+  lensFrame.position.set(-0.6, 0, 1.9);
+  frontGrp.add(lensFrame);
+  const lens = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.46, 32), matSensorLens);
+  lens.rotation.x = Math.PI / 2;
+  lens.position.set(-0.6, 0, 1.94);
+  frontGrp.add(lens);
+  // Glowing status LED
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), matLed);
+  led.position.set(2.4, 0, 1.98);
+  frontGrp.add(led);
+  // Manual override / cleaner-pause tactile button on right edge
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.7, 20), matBrushedSteel);
+  btn.rotation.z = Math.PI / 2;
+  btn.position.set(6.35, 0, 0.7);
+  frontGrp.add(btn);
+  // 4 tamper-resistant corner screws
+  for (const sx of [-4.6, 4.6]) {
+    for (const sy of [-3.3, 3.3]) {
+      const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 6), matBrushedSteel);
+      sc.rotation.x = Math.PI / 2;
+      sc.position.set(sx, sy, 1.94);
+      frontGrp.add(sc);
+    }
+  }
+  registerPart('front_shell', frontGrp,
+    'Sealed Front Faceplate & Window',
+    'Rounded matte-white cover with brushed-steel armor trim, smooth dark sensor window, soft status glow, side cleaner-pause button, and tamper-resistant corner screws.',
+    [0, 0, 40]);
+
+  // ---------------- PART CHIPS & CLICK PICKING ----------------
+  const partChips = document.getElementById('part-chips');
+  const partTitle = document.getElementById('part-title');
+  const partDesc = document.getElementById('part-desc');
+  let selectedId = null;
+
+  function selectPart(id) {
+    selectedId = id;
+    const m = partMeta[id];
+    if (!m) return;
+    partTitle.textContent = m.title;
+    partDesc.textContent = m.desc;
+    document.querySelectorAll('.chip').forEach(c => c.classList.toggle('active', c.dataset.id === id));
+    if (window.innerWidth <= 760) {
+      document.getElementById('part-card').classList.add('mobile-open');
+      document.querySelector('.hud').classList.remove('mobile-open');
+      const tp = document.getElementById('toggle-parts');
+      const th = document.getElementById('toggle-hud');
+      if (tp) tp.classList.add('active');
+      if (th) th.classList.remove('active');
+    }
+    explodableParts.forEach(grp => {
+      grp.traverse(ch => {
+        if (ch.isMesh && ch.material && ch.material.emissive && ch !== led) {
+          ch.material.emissiveIntensity = (grp.userData.id === id) ? 0.16 : 0;
+        }
+      });
+    });
+  }
+
+  const shortLabels = {
+    strainer: 'Filter', valve: 'Valve', nrv: 'NRV/Flow', rear_shell: 'Rear Shell',
+    batteries: '4× AA', pcb: 'PCB', gasket: 'Gasket', front_shell: 'Front Shell'
+  };
+  Object.keys(partMeta).forEach(id => {
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    chip.dataset.id = id;
+    chip.textContent = shortLabels[id] || id;
+    chip.addEventListener('click', () => selectPart(id));
+    partChips.appendChild(chip);
+  });
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let downXY = null;
+  renderer.domElement.addEventListener('pointerdown', e => downXY = [e.clientX, e.clientY]);
+  renderer.domElement.addEventListener('pointerup', e => {
+    if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 5) return;
+    pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    const hits = raycaster.intersectObjects(productRoot.children, true);
+    if (hits.length && hits[0].object.userData.partId) {
+      selectPart(hits[0].object.userData.partId);
+    }
+  });
+
+  // ---------------- SENSOR CONE (0–60 cm active zone) ----------------
+  const coneGeo = new THREE.ConeGeometry(16, 48, 28, 1, true);
+  coneGeo.translate(0, -24, 0);
+  coneGeo.rotateX(-Math.PI / 2);
+  const coneMat = new THREE.MeshBasicMaterial({
+    color: 0x10b981, transparent: true, opacity: 0.14,
+    side: THREE.DoubleSide, depthWrite: false
+  });
+  const sensorCone = new THREE.Mesh(coneGeo, coneMat);
+  sensorCone.position.set(-0.6, 24, 20.1);
+  scene.add(sensorCone);
+
+  // ---------------- ANIMATED WATER STREAM & DROPLETS ----------------
+  const waterGrp = new THREE.Group();
+  waterGrp.visible = false;
+  scene.add(waterGrp);
+
+  const streamMat = new THREE.MeshPhysicalMaterial({
+    color: 0x38bdf8, transparent: true, opacity: 0.68,
+    roughness: 0.08, clearcoat: 1.0, metalness: 0.05
+  });
+  const mainStream = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 2.2, 42, 16), streamMat);
+  mainStream.position.set(0, -18, 9.8);
+  waterGrp.add(mainStream);
+
+  const drops = [];
+  for (let i = 0; i < 48; i++) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(0.42 + Math.random() * 0.35, 8, 8), streamMat);
+    d.userData = { speed: 28 + Math.random() * 18, phase: Math.random() * 38, rx: (Math.random() - 0.5) * 9, rz: 8.2 + Math.random() * 4.5 };
+    waterGrp.add(d);
+    drops.push(d);
+  }
+
+  // Stylized visitor silhouette
+  const visitorGrp = new THREE.Group();
+  const visMat = new THREE.MeshStandardMaterial({ color: 0x334155, transparent: true, opacity: 0.35, roughness: 0.6 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(10, 8.5, 48, 18), visMat);
+  torso.position.y = -4;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(7.2, 18, 16), visMat);
+  head.position.y = 29;
+  visitorGrp.add(torso, head);
+  visitorGrp.position.set(0, 0, 120);
+  visitorGrp.visible = false;
+  envGroup.add(visitorGrp);
+
+  // ---------------- UI CONTROLS ----------------
+  const explodeSlider = document.getElementById('explode-slider');
+  const hudExplode = document.getElementById('hud-explode');
+  let explodeTarget = 0, explodeCurrent = 0;
+
+  explodeSlider.addEventListener('input', () => {
+    explodeTarget = Number(explodeSlider.value) / 100;
+    hudExplode.textContent = explodeSlider.value + '%';
+  });
+
+  let xrayOn = false;
+  document.getElementById('btn-xray').addEventListener('click', e => {
+    xrayOn = !xrayOn;
+    e.target.classList.toggle('active', xrayOn);
+    [matShellWhite, matShellRear, matBrushedSteel].forEach(m => {
+      m.transparent = xrayOn;
+      m.opacity = xrayOn ? 0.28 : 1.0;
+      m.depthWrite = !xrayOn;
+    });
+  });
+
+  let isoOn = false;
+  document.getElementById('btn-iso').addEventListener('click', e => {
+    isoOn = !isoOn;
+    e.target.classList.toggle('active', isoOn);
+    envGroup.visible = !isoOn;
+    sensorCone.visible = !isoOn && coneOn;
+  });
+
+  let coneOn = true;
+  document.getElementById('btn-cone').addEventListener('click', e => {
+    coneOn = !coneOn;
+    e.target.classList.toggle('active', coneOn);
+    sensorCone.visible = coneOn && !isoOn;
+  });
+
+  // Camera presets
+  const cams = {
+    hero:     { pos: [66, 16, 126], target: [0, 1, 11],   exp: 0 },
+    front:    { pos: [0, 8, 124],   target: [0, 2, 11],   exp: 0 },
+    side:     { pos: [68, 20, 18],  target: [0, 18, 12],  exp: 0 },
+    inside:   { pos: [24, 27, 46],  target: [1, 24, 22],  exp: 65 },
+    exploded: { pos: [74, 30, 86],  target: [2, 22, 26],  exp: 100 },
+  };
+  let camAnim = null;
+  document.querySelectorAll('.cam-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const c = cams[btn.dataset.cam];
+      camAnim = {
+        fromPos: camera.position.clone(),
+        toPos: new THREE.Vector3(...c.pos),
+        fromTgt: controls.target.clone(),
+        toTgt: new THREE.Vector3(...c.target),
+        t: 0
+      };
+      explodeSlider.value = c.exp;
+      explodeTarget = c.exp / 100;
+      hudExplode.textContent = c.exp + '%';
+    });
+  });
+
+  // Export .GLB directly for Blender
+  document.getElementById('btn-glb').addEventListener('click', () => {
+    const exporter = new THREE.GLTFExporter();
+    exporter.parse(
+      productRoot,
+      result => {
+        const blob = new Blob([result], { type: 'model/gltf-binary' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'flushit_v01_retrofit.glb';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      },
+      err => alert('GLB export error: ' + err),
+      { binary: true }
+    );
+  });
+
+  // ---------------- VISIT SIMULATION ----------------
+  const hudState = document.getElementById('hud-state');
+  const hudDist  = document.getElementById('hud-dist');
+  const hudValve = document.getElementById('hud-valve');
+  const hudWater = document.getElementById('hud-water');
+  let simActive = false, simTime = 0, waterL = 0;
+
+  document.getElementById('toggle-hud')?.addEventListener('click', (e) => {
+    const hud = document.querySelector('.hud');
+    const card = document.getElementById('part-card');
+    const open = hud.classList.toggle('mobile-open');
+    e.currentTarget.classList.toggle('active', open);
+    if (open) { card.classList.remove('mobile-open'); document.getElementById('toggle-parts')?.classList.remove('active'); }
+  });
+  document.getElementById('toggle-parts')?.addEventListener('click', (e) => {
+    const card = document.getElementById('part-card');
+    const hud = document.querySelector('.hud');
+    const open = card.classList.toggle('mobile-open');
+    e.currentTarget.classList.toggle('active', open);
+    if (open) { hud.classList.remove('mobile-open'); document.getElementById('toggle-hud')?.classList.remove('active'); }
+  });
+  document.getElementById('btn-sim').addEventListener('click', () => {
+    simActive = true;
+    simTime = 0;
+    waterL = 0;
+    visitorGrp.visible = true;
+  });
+
+  function setLed(hex) {
+    matLed.color.setHex(hex);
+    matLed.emissive.setHex(hex);
+    hudState.style.background = '#' + hex.toString(16).padStart(6, '0');
+    hudState.style.color = (hex === 0xfbbf24 || hex === 0x38bdf8 || hex === 0x34d399) ? '#0f172a' : '#ffffff';
+  }
+
+  // ---------------- ANIMATION LOOP ----------------
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const dt = Math.min(clock.getDelta(), 0.05);
+
+    // Slide strainer mesh smoothly out of the Y-strainer cap during explode
+    sMesh.position.set(2.0 + explodeCurrent * 3.8, -1.4 - explodeCurrent * 3.8, 0);
+    sCap.position.set(3.8 + explodeCurrent * 5.8, -3.2 - explodeCurrent * 5.8, 0);
+    sensorCone.position.z = frontGrp.position.z + 2.1;
+    sensorCone.visible = coneOn && !isoOn && (explodeCurrent < 0.12);
+    // Smooth explode lerp
+    explodeCurrent += (explodeTarget - explodeCurrent) * Math.min(1, dt * 8);
+    explodableParts.forEach(grp => {
+      grp.position.copy(grp.userData.basePos).addScaledVector(grp.userData.explodeVec, explodeCurrent);
+    });
+
+    // Camera transition
+    if (camAnim) {
+      camAnim.t = Math.min(1, camAnim.t + dt * 2.1);
+      const e = 1 - Math.pow(1 - camAnim.t, 3);
+      camera.position.lerpVectors(camAnim.fromPos, camAnim.toPos, e);
+      controls.target.lerpVectors(camAnim.fromTgt, camAnim.toTgt, e);
+      if (camAnim.t >= 1) camAnim = null;
+    }
+
+    // Visit simulation timeline
+    if (simActive) {
+      simTime += dt;
+      let state = 'IDLE', valveOpen = false, flowRate = 0, distCm = 120, vz = 95, hex = 0x38bdf8;
+      if (simTime < 1.2) {
+        state = 'APPROACHING'; vz = 95 - (simTime / 1.2) * 44; distCm = Math.round(vz - 18); hex = 0x38bdf8;
+      } else if (simTime < 3.2) {
+        state = 'CANDIDATE (2s)'; vz = 51; distCm = 46; hex = 0xfbbf24;
+      } else if (simTime < 3.8) {
+        state = 'PRE_WET (0.6s)'; vz = 51; distCm = 46; valveOpen = true; flowRate = 0.20; hex = 0x38bdf8;
+      } else if (simTime < 7.2) {
+        state = 'OCCUPIED (quiet)'; vz = 51; distCm = 46; valveOpen = false; hex = 0xa78bfa;
+      } else if (simTime < 8.4) {
+        state = 'LEAVING'; vz = 51 + ((simTime - 7.2) / 1.2) * 48; distCm = Math.round(vz - 18); hex = 0xfbbf24;
+      } else if (simTime < 10.4) {
+        state = 'LEAVE_WAIT (2s)'; vz = 100; distCm = 120; hex = 0xfbbf24;
+      } else if (simTime < 13.4) {
+        state = 'MAIN FLUSH (3s)'; vz = 110; distCm = 120; valveOpen = true; flowRate = 0.20; hex = 0x34d399;
+      } else {
+        simActive = false;
+        visitorGrp.visible = false;
+        waterGrp.visible = false;
+        hudState.textContent = 'IDLE';
+        hudDist.textContent = '> 120 cm';
+        hudValve.textContent = 'CLOSED (0 mA)';
+        setLed(0x38bdf8);
+      }
+
+      if (simActive) {
+        visitorGrp.position.z = vz;
+        waterGrp.visible = valveOpen;
+        if (valveOpen) {
+          waterL += flowRate * dt;
+          mainStream.scale.set(state.startsWith('PRE') ? 0.55 : 1.0, 1, state.startsWith('PRE') ? 0.55 : 1.0);
+          drops.forEach(d => {
+            const p = (simTime * d.userData.speed + d.userData.phase) % 40;
+            d.position.set(d.userData.rx * (p / 40), 2 - p, d.userData.rz);
+          });
+        }
+        coneMat.color.setHex(distCm < 60 ? 0xfbbf24 : 0x10b981);
+        coneMat.opacity = distCm < 60 ? 0.22 : 0.12;
+        hudState.textContent = state;
+        hudDist.textContent = distCm >= 120 ? '> 120 cm' : distCm + ' cm';
+        hudValve.textContent = valveOpen ? 'LATCHED OPEN (0 mA)' : 'CLOSED (0 mA)';
+        hudWater.textContent = waterL.toFixed(2) + ' L';
+        setLed(hex);
+      }
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // Expose helper for automated visual verification
+  window.__flushit = { setCam(name) {
+    const c = cams[name];
+    camera.position.set(...c.pos);
+    controls.target.set(...c.target);
+    explodeTarget = explodeCurrent = c.exp / 100;
+    explodeSlider.value = c.exp;
+    hudExplode.textContent = c.exp + '%';
+    explodableParts.forEach(g => g.position.copy(g.userData.basePos).addScaledVector(g.userData.explodeVec, explodeCurrent));
+    sMesh.position.set(2.0 + explodeCurrent * 3.8, -1.4 - explodeCurrent * 3.8, 0);
+    sCap.position.set(3.8 + explodeCurrent * 5.8, -3.2 - explodeCurrent * 5.8, 0);
+    sensorCone.position.z = frontGrp.position.z + 2.1;
+    sensorCone.visible = coneOn && !isoOn && (explodeCurrent < 0.12);
+    controls.update();
+    renderer.render(scene, camera);
+  }, setXray(on) {
+    xrayOn = on;
+    [matShellWhite, matShellRear, matBrushedSteel].forEach(m => {
+      m.transparent = on; m.opacity = on ? 0.28 : 1.0; m.depthWrite = !on;
+    });
+    renderer.render(scene, camera);
+  }, showFlush() {
+    waterGrp.visible = true;
+    hudState.textContent = 'MAIN FLUSH (3s)';
+    hudValve.textContent = 'LATCHED OPEN (0 mA)';
+    hudWater.textContent = '0.72 L';
+    setLed(0x34d399);
+    drops.forEach((d, i) => d.position.set(d.userData.rx * ((i % 40) / 40), 2 - (i % 40), d.userData.rz));
+    renderer.render(scene, camera);
+  }};
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+})();
+</script>
+</body>
+</html>
