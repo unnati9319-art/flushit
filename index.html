@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flushit — External Retrofit Automatic Urinal Flush System</title>
-  <meta name="description" content="Flushit is an external retrofit automatic urinal flush system powered by ESP32, VL53L1X Time-of-Flight sensing, DRV8837 H-bridge control, and a 6V latching solenoid valve. Explore interactive 3D models, exploded architecture, and wiring blueprints." />
-  <meta property="og:title" content="Flushit — Retrofit Intelligence for Any Urinal" />
-  <meta property="og:description" content="External automatic urinal flush system with interactive 3D exterior &amp; internal wiring viewers, 6V latching solenoid valve, and VL53L1X ToF sensing." />
+  <meta name="description" content="Flushit is an external retrofit automatic urinal flush system powered by ESP32, VL53L1X Time-of-Flight sensing, DRV8837 H-bridge control, and a 6V latching solenoid valve." />
+  <meta property="og:title" content="Flushit — Smart Flush. Zero Wall Work." />
+  <meta property="og:description" content="An external retrofit automatic urinal controller featuring laser sensing, a 6V latching solenoid, interactive 3D hardware views, and a full 2D wiring blueprint." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://phantom-ghost-11101.github.io/flushit/" />
   <meta property="og:image" content="https://phantom-ghost-11101.github.io/flushit/assets/cover_hero_urinal.jpg" />
@@ -17,454 +17,561 @@
   <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <!-- Sticky Header -->
-  <header class="site-header">
-    <div class="container nav-inner">
-      <a class="brand" href="#top" aria-label="Flushit Home">
-        <span class="brand-mark" aria-hidden="true"></span>
+  <div id="scrollProgress" class="scroll-progress" aria-hidden="true"></div>
+
+  <!-- Minimal Global Header -->
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="wordmark" href="#top" aria-label="Flushit Home">
+        <span class="wordmark-glyph" aria-hidden="true"></span>
         <span>Flushit</span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary">
-        <a href="#overview">Overview</a>
+      <nav class="nav-menu" aria-label="Primary">
+        <a href="#concept">Concept</a>
         <a href="#studio">3D Studio</a>
         <a href="#architecture">Architecture</a>
-        <a href="#cycle">Flush Cycle</a>
-        <a href="#wiring">Wiring &amp; Specs</a>
-        <a href="#gallery">Gallery</a>
+        <a href="#sequence">Sequence</a>
+        <a href="#specs">Specifications</a>
+        <a href="#media">Media</a>
       </nav>
 
-      <div class="nav-actions">
-        <a class="btn btn-primary btn-sm" href="https://github.com/PhaNtoM-GHosT-11101/flushit" target="_blank" rel="noopener noreferrer">
-          View on GitHub ↗
+      <div class="nav-right">
+        <a class="nav-source" href="https://github.com/PhaNtoM-GHosT-11101/flushit" target="_blank" rel="noopener noreferrer">
+          GitHub ↗
         </a>
-        <button id="menuToggle" class="menu-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">
-          <span></span><span></span><span></span>
+        <button id="menuBtn" class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false">
+          <span></span><span></span>
         </button>
       </div>
     </div>
-
-    <nav id="mobileNav" class="mobile-nav" aria-label="Mobile">
-      <a href="#overview">Overview</a>
-      <a href="#studio">3D Studio</a>
-      <a href="#architecture">Architecture</a>
-      <a href="#cycle">Flush Cycle</a>
-      <a href="#wiring">Wiring &amp; Specs</a>
-      <a href="#gallery">Gallery</a>
-      <a href="https://github.com/PhaNtoM-GHosT-11101/flushit" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
-    </nav>
   </header>
+
+  <nav id="drawer" class="drawer" aria-label="Mobile Navigation">
+    <a href="#concept">Concept</a>
+    <a href="#studio">3D Studio</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#sequence">Sequence</a>
+    <a href="#specs">Specifications</a>
+    <a href="#media">Media</a>
+    <a href="https://github.com/PhaNtoM-GHosT-11101/flushit" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
+  </nav>
 
   <main id="top">
     <!-- Hero -->
     <section class="hero">
-      <div class="container hero-grid">
-        <div>
-          <span class="eyebrow">
-            <span class="status-dot" aria-hidden="true"></span>
-            v0.1 Hardware Prototype
-          </span>
-          <h1>Retrofit intelligence for <span class="muted-accent">any urinal.</span></h1>
-          <p class="hero-lead">
-            Flushit bolts inline onto existing urinal plumbing from the outside—adding laser presence sensing, walk-by filtering, and a 6V latching solenoid valve without breaking walls or replacing concealed flush assemblies.
+      <div class="wrap">
+        <div class="hero-copy">
+          <span class="mono-label hero-eyebrow">Flushit &middot; Model 01 Prototype</span>
+          <h1>Smart flush.<br />Zero wall work.</h1>
+          <p class="hero-sub">
+            An external retrofit urinal controller driven by Time-of-Flight laser sensing, walk-by filtering, and a 6V bistable latching solenoid valve.
           </p>
-          <div class="hero-cta">
-            <a class="btn btn-primary" href="#studio">Explore in 3D</a>
-            <a class="btn btn-ghost" href="#architecture">See Architecture</a>
-          </div>
-          <div class="chip-row" aria-label="Key hardware specs">
-            <span class="spec-chip">ESP32 Type-C</span>
-            <span class="spec-chip">VL53L1X ToF</span>
-            <span class="spec-chip">6V Latching Valve</span>
-            <span class="spec-chip">45 ms Pulse · 0 mA Hold</span>
+          <div class="hero-actions">
+            <a class="btn-solid" href="#studio">Explore 3D Studio</a>
+            <a class="text-link" href="#specs">Technical specifications &rarr;</a>
           </div>
         </div>
+      </div>
 
-        <figure class="hero-media">
-          <button class="media-trigger" type="button" data-lightbox="0" aria-label="Open full HD hero render">
-            <img src="./assets/cover_hero_urinal.jpg" alt="Flushit external retrofit automatic urinal flush unit mounted inline above a white ceramic urinal" width="1152" height="864" />
+      <div class="wrap-wide">
+        <figure class="hero-frame">
+          <button type="button" data-lb="0" aria-label="Inspect full resolution exterior render">
+            <img src="./assets/cover_hero_urinal.jpg" alt="Flushit external retrofit automatic urinal flush unit mounted inline on a supply pipe" width="1152" height="864" />
           </button>
-          <span class="hero-badge"><span class="led" aria-hidden="true"></span>External inline retrofit render</span>
-          <span class="hero-expand">View HD ↗</span>
         </figure>
-      </div>
-    </section>
-
-    <!-- Why External Retrofit -->
-    <section id="overview" class="section">
-      <div class="container">
-        <div class="section-head reveal">
-          <span class="eyebrow">Why Flushit</span>
-          <h2>Upgrade existing fixtures without tearing out the wall.</h2>
-          <p>Traditional sensor urinals replace the entire internal flush body. Flushit keeps the existing plumbing intact and adds smart control cleanly from the outside.</p>
+        <div class="hero-caption-bar">
+          <span class="mono-label">Fig. 01 &mdash; Inline exterior retrofit mount</span>
+          <button class="btn-link-inline" type="button" data-lb="0">Inspect HD render &nearr;</button>
         </div>
+      </div>
 
-        <div class="feature-grid">
-          <article class="feature-card reveal">
-            <div class="feature-num">
-              <span>01</span>
-              <span class="feature-metric">Inline Mount</span>
-            </div>
-            <h3>Zero Wall Cutting</h3>
-            <p>Two-module architecture places the sealed electronics box above a serviceable brass Y-strainer valve body—designed to integrate cleanly on existing exposed supply pipes.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-num">
-              <span>02</span>
-              <span class="feature-metric">45 ms · ±6V</span>
-            </div>
-            <h3>Zero Holding Current</h3>
-            <p>A bistable 6V latching solenoid opens and closes with brief 45 ms pulses reversed by a TI DRV8837 H-bridge, then rests at &lt; 1 µA sleep on a 4× AA battery pack.</p>
-          </article>
-
-          <article class="feature-card reveal">
-            <div class="feature-num">
-              <span>03</span>
-              <span class="feature-metric">2 s Dwell Filter</span>
-            </div>
-            <h3>No Walk-By False Flushes</h3>
-            <p>The VL53L1X Time-of-Flight laser sensor tracks real user presence up to 4 m and ignores quick passers-by, pairing with an inline ZJ-S201 flow sensor to verify each flush.</p>
-          </article>
+      <div class="wrap">
+        <div class="metrics-strip reveal" aria-label="Core hardware figures">
+          <div class="metric-cell">
+            <div class="metric-val">6V DC</div>
+            <div class="metric-label">Bistable latching valve</div>
+            <div class="metric-sub">4&times; AA battery pack</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-val">45 ms</div>
+            <div class="metric-label">Open &amp; close pulse width</div>
+            <div class="metric-sub">0 mA standby holding current</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-val">&lt; 1 &micro;A</div>
+            <div class="metric-label">Driver sleep draw</div>
+            <div class="metric-sub">TI DRV8837 H-bridge</div>
+          </div>
+          <div class="metric-cell">
+            <div class="metric-val">4.0 m</div>
+            <div class="metric-label">ToF sensing range</div>
+            <div class="metric-sub">VL53L1X &middot; 2 s dwell filter</div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Live Interactive 3D Studio -->
-    <section id="studio" class="section section-dark">
-      <div class="container">
-        <div class="studio-header reveal">
-          <div class="section-head">
-            <span class="eyebrow eyebrow-dark">Interactive 3D Studio</span>
-            <h2>Inspect the exterior and every wire inside.</h2>
-            <p>Real Three.js scenes bundled directly with this site. Switch between the mounted product enclosure and the full color-coded internal wiring map.</p>
-          </div>
-
-          <div class="studio-tabs" role="tablist" aria-label="3D viewer mode">
-            <button class="studio-tab is-active" type="button" role="tab" aria-selected="true" data-mode="exterior">Exterior Product 3D</button>
-            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-mode="interior">Internal Wiring 3D</button>
+    <!-- Concept / Dark Editorial Manifesto -->
+    <section id="concept" class="band dark-band">
+      <div class="wrap">
+        <div class="section-intro reveal">
+          <span class="mono-label">01 / Concept</span>
+          <div>
+            <p class="section-statement">
+              Most sensor urinals live behind the tile. <strong>Flushit mounts outside it.</strong>
+            </p>
+            <p class="section-desc">
+              Conventional automation requires tearing open finished walls and replacing internal valve bodies. Flushit bolts inline onto the exposed supply pipe, bringing low-power precision control to existing fixtures.
+            </p>
           </div>
         </div>
 
-        <div class="studio-frame-wrap reveal">
-          <div class="studio-toolbar">
-            <div class="studio-info">
-              <span id="studioTitle">Exterior Product 3D — Flushit v0.1 Enclosure &amp; Pipe Mount</span>
-              <span id="studioHint" class="studio-hint">Drag to orbit · Scroll to zoom · Right-drag to pan</span>
-            </div>
-            <a id="studioFullscreen" class="btn btn-dark-ghost btn-sm" href="./viewer-exterior.html" target="_blank" rel="noopener noreferrer">
-              Fullscreen 3D ↗
-            </a>
+        <div class="pillars reveal">
+          <article class="pillar">
+            <div class="pillar-idx">01</div>
+            <h3>Minimal Plumbing Change</h3>
+            <p>A two-module architecture isolates dry electronics above a serviceable brass Y-strainer valve body so existing internal mechanisms stay untouched.</p>
+          </article>
+          <article class="pillar">
+            <div class="pillar-idx">02</div>
+            <h3>Pulse-Only Actuation</h3>
+            <p>Instead of energizing a coil continuously, Flushit flips a magnetic latch with 45 ms forward and reverse pulses buffered by a 4700 &micro;F capacitor.</p>
+          </article>
+          <article class="pillar">
+            <div class="pillar-idx">03</div>
+            <h3>Verified Presence &amp; Flow</h3>
+            <p>A 2-second VL53L1X dwell filter blocks false triggers from passers-by, while an inline ZJ-S201 flow sensor confirms water delivery on every cycle.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive 3D Studio -->
+    <section id="studio" class="band dark-band studio-band">
+      <div class="wrap-wide">
+        <div class="studio-top reveal">
+          <div>
+            <span class="mono-label">02 / Interactive 3D Studio</span>
+            <h2>Inspect the hardware from every angle.</h2>
           </div>
 
+          <div class="studio-controls" role="tablist" aria-label="3D viewer selector">
+            <button class="studio-tab is-active" type="button" role="tab" aria-selected="true" data-mode="exterior">Exterior Enclosure</button>
+            <button class="studio-tab" type="button" role="tab" aria-selected="false" data-mode="interior">Internal Wiring</button>
+          </div>
+        </div>
+
+        <div class="studio-shell reveal">
           <div class="studio-stage">
             <iframe id="studioIframe" class="studio-iframe" title="Flushit Interactive 3D Viewer" loading="lazy"></iframe>
-            <div id="studioLoader" class="studio-loader">
-              <p>Interactive WebGL 3D studio loads automatically as you scroll here—or launch it right now.</p>
-              <button id="studioLaunchBtn" class="btn btn-accent" type="button">Launch Interactive 3D</button>
+            <div id="studioPoster" class="studio-poster">
+              <p>Interactive Three.js WebGL scene loads as you scroll here, or launch manually below.</p>
+              <button id="studioEnterBtn" class="btn-solid btn-solid-light" type="button">Enter 3D Studio</button>
+            </div>
+          </div>
+
+          <div class="studio-foot">
+            <span id="studioTitle">01 / Exterior Enclosure &amp; Inline Pipe Mount</span>
+            <span id="studioHint" class="hint">Drag to orbit &middot; Scroll to zoom &middot; Right-drag to pan</span>
+            <a id="studioFull" class="text-link" href="./viewer-exterior.html" target="_blank" rel="noopener noreferrer">Open fullscreen &nearr;</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exploded Architecture (Swiss Index) -->
+    <section id="architecture" class="band light-band">
+      <div class="wrap">
+        <div class="section-intro reveal">
+          <span class="mono-label">03 / Architecture</span>
+          <div>
+            <p class="section-statement">
+              Two isolated modules. <strong>Built to service in minutes.</strong>
+            </p>
+            <p class="section-desc">Select a numbered point on the assembly or expand any row to inspect its exact interface and electrical role.</p>
+          </div>
+        </div>
+
+        <div class="arch-layout reveal">
+          <div class="exploded-stage">
+            <img src="./assets/two_module_exploded.jpg" alt="Exploded view of Flushit showing front sensor bezel, ESP32 PCB, 4x AA battery pack, O-ring seal, 6V solenoid coil, and brass Y-strainer body" width="1152" height="864" />
+            <button class="pin is-active" type="button" style="left:41%;top:27%;" data-part="sensor" aria-label="01 VL53L1X Sensor">1</button>
+            <button class="pin" type="button" style="left:49%;top:20.5%;" data-part="pcb" aria-label="02 ESP32 and DRV8837">2</button>
+            <button class="pin" type="button" style="left:58.5%;top:27%;" data-part="battery" aria-label="03 Battery Pack">3</button>
+            <button class="pin" type="button" style="left:50%;top:40%;" data-part="seal" aria-label="04 O-Ring Seal">4</button>
+            <button class="pin" type="button" style="left:57%;top:53.5%;" data-part="coil" aria-label="05 Solenoid Coil">5</button>
+            <button class="pin" type="button" style="left:50%;top:75%;" data-part="strainer" aria-label="06 Brass Y-Strainer">6</button>
+          </div>
+
+          <div class="spec-index" aria-live="polite">
+            <div class="index-item is-active" data-item="sensor">
+              <button class="index-trigger" type="button">
+                <span class="index-num">01</span>
+                <span class="index-name">VL53L1X Time-of-Flight Sensor</span>
+                <span class="index-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="index-body">
+                <p>Tracks user presence up to 4 m behind the dark front window and enforces a 2 s dwell filter so walk-bys never trigger a flush.</p>
+                <pre class="index-code">I2C 0x29  ·  SDA D21  ·  SCL D22  ·  3.3V</pre>
+              </div>
+            </div>
+
+            <div class="index-item" data-item="pcb">
+              <button class="index-trigger" type="button">
+                <span class="index-num">02</span>
+                <span class="index-name">ESP32 Type-C &amp; DRV8837 Driver</span>
+                <span class="index-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="index-body">
+                <p>30-pin ESP32 coordinates sensing, OLED diagnostics, flow pulse counting, and reversing &plusmn;6V pulses via TI DRV8837.</p>
+                <pre class="index-code">IN1 D25  ·  IN2 D26  ·  nSLEEP D27 (10 kΩ PD)</pre>
+              </div>
+            </div>
+
+            <div class="index-item" data-item="battery">
+              <button class="index-trigger" type="button">
+                <span class="index-num">03</span>
+                <span class="index-name">4&times; AA Pack &amp; 4700 &micro;F Buffer</span>
+                <span class="index-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="index-body">
+                <p>Supplies 6.0&ndash;6.4V fresh with a 4700 &micro;F 25V reservoir capacitor to absorb valve actuation spikes and prevent brown-outs.</p>
+                <pre class="index-code">+6V → VIN &amp; VM  ·  4700 µF across +6V / GND</pre>
+              </div>
+            </div>
+
+            <div class="index-item" data-item="seal">
+              <button class="index-trigger" type="button">
+                <span class="index-num">04</span>
+                <span class="index-name">O-Ring Interface Seal</span>
+                <span class="index-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="index-body">
+                <p>Maintains a clean separation between the dry electronics pod above and the wet plumbing assembly below.</p>
+                <pre class="index-code">Dry enclosure above  /  Wet valve below</pre>
+              </div>
+            </div>
+
+            <div class="index-item" data-item="coil">
+              <button class="index-trigger" type="button">
+                <span class="index-num">05</span>
+                <span class="index-name">6V Bistable Latching Solenoid</span>
+                <span class="index-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="index-body">
+                <p>Holds either state magnetically with zero continuous coil current. Only a 45 ms pulse is needed to switch state.</p>
+                <pre class="index-code">Open: +6V / 45 ms  ·  Close: −6V / 45 ms</pre>
+              </div>
+            </div>
+
+            <div class="index-item" data-item="strainer">
+              <button class="index-trigger" type="button">
+                <span class="index-num">06</span>
+                <span class="index-name">Brass Y-Strainer &amp; ZJ-S201 Flow</span>
+                <span class="index-plus" aria-hidden="true">+</span>
+              </button>
+              <div class="index-body">
+                <p>Stainless mesh traps sediment before the valve seat. Downstream Hall sensor confirms water flow safely into 3.3V GPIO.</p>
+                <pre class="index-code">ZJ-S201 → 10 kΩ / 10 kΩ divider → D34</pre>
+              </div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Exploded Architecture + Hotspots -->
-    <section id="architecture" class="section">
-      <div class="container">
-        <div class="section-head reveal">
-          <span class="eyebrow">Two-Module Architecture</span>
-          <h2>Dry electronics on top. Serviceable brass below.</h2>
-          <p>Tap any numbered pin on the exploded render to inspect the exact hardware module, bus interface, and role.</p>
+    <!-- Sequence of Operation -->
+    <section id="sequence" class="band dark-band">
+      <div class="wrap">
+        <div class="section-intro reveal">
+          <span class="mono-label">04 / Control Sequence</span>
+          <div>
+            <p class="section-statement">
+              One pulse to open. <strong>One reversed pulse to close.</strong>
+            </p>
+          </div>
         </div>
 
-        <div class="arch-grid reveal">
-          <div class="exploded-card">
-            <img src="./assets/two_module_exploded.jpg" alt="Exploded view of Flushit showing front sensor bezel, ESP32 PCB, 4x AA battery pack, O-ring seal, 6V solenoid coil, and brass Y-strainer valve body" width="1152" height="864" />
-            <button class="hotspot is-active" type="button" style="left:41%;top:27%;" data-hotspot="sensor" aria-label="1. VL53L1X ToF Sensor">1</button>
-            <button class="hotspot" type="button" style="left:49%;top:20.5%;" data-hotspot="pcb" aria-label="2. ESP32 PCB and DRV8837 Driver">2</button>
-            <button class="hotspot" type="button" style="left:58.5%;top:27%;" data-hotspot="battery" aria-label="3. 4x AA Battery Pack">3</button>
-            <button class="hotspot" type="button" style="left:50%;top:40%;" data-hotspot="seal" aria-label="4. O-Ring Seal">4</button>
-            <button class="hotspot" type="button" style="left:57%;top:53.5%;" data-hotspot="coil" aria-label="5. 6V Latching Solenoid Coil">5</button>
-            <button class="hotspot" type="button" style="left:50%;top:75%;" data-hotspot="strainer" aria-label="6. Brass Y-Strainer Body">6</button>
-          </div>
+        <div class="seq-toolbar reveal">
+          <button id="seqPlayBtn" class="btn-solid btn-solid-light" type="button">Play Sequence</button>
 
-          <aside class="inspector-panel" aria-live="polite">
-            <div id="insLabel" class="inspector-label">Module 01 · Sensing</div>
-            <h3 id="insTitle">VL53L1X Time-of-Flight Sensor</h3>
-            <p id="insDesc"></p>
-            <pre id="insSpec" class="inspector-spec"></pre>
-
-            <div class="hotspot-list" aria-label="Component selector">
-              <button class="hotspot-row is-active" type="button" data-hotspot="sensor"><span class="idx">1</span>VL53L1X ToF Presence Sensor</button>
-              <button class="hotspot-row" type="button" data-hotspot="pcb"><span class="idx">2</span>ESP32 Type-C + DRV8837 Driver</button>
-              <button class="hotspot-row" type="button" data-hotspot="battery"><span class="idx">3</span>4× AA Pack + 4700 µF Cap</button>
-              <button class="hotspot-row" type="button" data-hotspot="seal"><span class="idx">4</span>O-Ring Gasket &amp; Splash Seal</button>
-              <button class="hotspot-row" type="button" data-hotspot="coil"><span class="idx">5</span>6V Bistable Latching Solenoid</button>
-              <button class="hotspot-row" type="button" data-hotspot="strainer"><span class="idx">6</span>Brass Y-Strainer + ZJ-S201 Flow</button>
+          <div class="seq-telemetry">
+            <div class="tel-cell">
+              <span class="tel-k">Valve State</span>
+              <span id="telValve" class="tel-v">CLOSED</span>
             </div>
-          </aside>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Flush Cycle -->
-    <section id="cycle" class="section section-dark">
-      <div class="container">
-        <div class="section-head reveal">
-          <span class="eyebrow eyebrow-dark">Interactive Cycle</span>
-          <h2>One pulse to open. One reversed pulse to close.</h2>
-          <p>Step through the simulated control sequence executed by the ESP32 and DRV8837 H-bridge during a flush event.</p>
-        </div>
-
-        <div class="cycle-controls reveal">
-          <button id="playCycleBtn" class="btn btn-accent" type="button">Play Flush Cycle</button>
-          <div class="telemetry-strip">
-            <span class="telemetry-pill">Valve: <strong id="telValve">CLOSED</strong></span>
-            <span class="telemetry-pill">Coil: <strong id="telCoil">SLEEP (&lt; 1 µA)</strong></span>
-            <span class="telemetry-pill">Flow: <strong id="telFlow">0 pulses</strong></span>
+            <div class="tel-cell">
+              <span class="tel-k">Coil Drive</span>
+              <span id="telCoil" class="tel-v">SLEEP (&lt; 1 &micro;A)</span>
+            </div>
+            <div class="tel-cell">
+              <span class="tel-k">Flow Check</span>
+              <span id="telFlow" class="tel-v">IDLE</span>
+            </div>
           </div>
         </div>
 
-        <div class="cycle-track reveal">
-          <button class="cycle-step is-active" type="button">
-            <div class="cycle-num">01</div>
+        <div class="seq-grid reveal">
+          <button class="seq-step is-active" type="button">
+            <div class="seq-n">01</div>
             <h4>Standby</h4>
-            <p>Magnetic latch shut, driver asleep at &lt; 1 µA.</p>
+            <p>Latch shut, driver asleep below 1 &micro;A.</p>
           </button>
-          <button class="cycle-step" type="button">
-            <div class="cycle-num">02</div>
+          <button class="seq-step" type="button">
+            <div class="seq-n">02</div>
             <h4>Approach</h4>
-            <p>VL53L1X spots user in range.</p>
+            <p>VL53L1X detects user inside zone.</p>
           </button>
-          <button class="cycle-step" type="button">
-            <div class="cycle-num">03</div>
-            <h4>2 s Dwell</h4>
-            <p>Walk-by filter rejects brief passes.</p>
+          <button class="seq-step" type="button">
+            <div class="seq-n">03</div>
+            <h4>Dwell</h4>
+            <p>2 s filter ignores walk-bys.</p>
           </button>
-          <button class="cycle-step" type="button">
-            <div class="cycle-num">04</div>
+          <button class="seq-step" type="button">
+            <div class="seq-n">04</div>
             <h4>Departure</h4>
-            <p>User steps away; flush triggers.</p>
+            <p>Target clears; flush armed.</p>
           </button>
-          <button class="cycle-step" type="button">
-            <div class="cycle-num">05</div>
+          <button class="seq-step" type="button">
+            <div class="seq-n">05</div>
             <h4>Open Pulse</h4>
-            <p>DRV8837 sends +6V for 45 ms.</p>
+            <p>+6V across coil for 45 ms.</p>
           </button>
-          <button class="cycle-step" type="button">
-            <div class="cycle-num">06</div>
+          <button class="seq-step" type="button">
+            <div class="seq-n">06</div>
             <h4>Flow Check</h4>
-            <p>ZJ-S201 verifies water flow.</p>
+            <p>ZJ-S201 pulses on D34.</p>
           </button>
-          <button class="cycle-step" type="button">
-            <div class="cycle-num">07</div>
+          <button class="seq-step" type="button">
+            <div class="seq-n">07</div>
             <h4>Close Pulse</h4>
-            <p>Reverses to −6V for 45 ms.</p>
+            <p>&minus;6V for 45 ms; sleep.</p>
           </button>
         </div>
 
-        <div class="cycle-detail reveal">
-          <span id="cycleDetailText"></span>
-          <code id="cycleDetailCode"></code>
+        <div class="seq-readout reveal">
+          <span id="seqText"></span>
+          <code id="seqCode"></code>
         </div>
       </div>
     </section>
 
-    <!-- Bench Prototype & Test Rig -->
-    <section class="section">
-      <div class="container split-grid">
-        <figure class="photo-card reveal">
-          <button class="media-trigger" type="button" data-lightbox="2" aria-label="Open full HD bench test rig photo">
-            <img src="./assets/bucket_test_rig.jpg" alt="Gravity-fed bench prototype test rig showing upper supply bucket, brass latching valve on wooden stand, electronics box with OLED screen, and lower collection bucket" width="1152" height="864" />
+    <!-- Validation Rig -->
+    <section class="band soft-band">
+      <div class="wrap split-editorial reveal">
+        <figure class="editorial-frame">
+          <button type="button" data-lb="2" aria-label="Inspect gravity-fed test rig photo">
+            <img src="./assets/bucket_test_rig.jpg" alt="Gravity-fed bench prototype validation rig with upper bucket, brass latching valve, OLED controller, and collection bucket" width="1152" height="864" />
           </button>
         </figure>
 
-        <div class="reveal">
-          <span class="eyebrow">Validation Layout</span>
-          <h2 style="margin:0.8rem 0 0.7rem;font-size:clamp(1.85rem,3.4vw,2.7rem);line-height:1.09;letter-spacing:-0.035em;font-weight:800;">Gravity-fed bench test rig before real plumbing.</h2>
-          <p style="margin:0;color:var(--ink-soft);">Every hardware card is validated safely on an open-air gravity rig before touching wall pipes—confirming coil polarity, flow pulses, OLED status, and manual override behavior.</p>
+        <div>
+          <span class="mono-label">05 / Validation</span>
+          <h2>Proven on a bench rig before live plumbing.</h2>
+          <p class="lead">Every subsystem is tested open-air using controlled gravity head so coil polarity, flow feedback, OLED readouts, and manual override are verified before installation.</p>
 
-          <ul class="flow-list">
+          <ul class="clean-list">
             <li>
-              <span class="flow-step">1</span>
-              <div><strong>Upper Supply Bucket (≥ 2 m head)</strong><span>Provides controlled gravity pressure into the test line.</span></div>
+              <span class="n">01</span>
+              <div><strong>Upper Supply Reservoir (&ge; 2 m head)</strong><span>Delivers steady gravity pressure without mains hookups.</span></div>
             </li>
             <li>
-              <span class="flow-step">2</span>
-              <div><strong>Brass Y-Strainer + 6V Latching Valve</strong><span>Filters debris before water reaches the bistable valve seat.</span></div>
+              <span class="n">02</span>
+              <div><strong>Y-Strainer &amp; 6V Latching Valve</strong><span>Screens particulates before the bistable valve seat.</span></div>
             </li>
             <li>
-              <span class="flow-step">3</span>
-              <div><strong>OLED Controller + Manual Button</strong><span>Displays status on SSD1306 (0x3C) with D33 override &amp; D18 LED.</span></div>
+              <span class="n">03</span>
+              <div><strong>OLED Status &amp; Manual Override</strong><span>SSD1306 (0x3C) readout with D33 push button and D18 LED.</span></div>
             </li>
             <li>
-              <span class="flow-step">4</span>
-              <div><strong>ZJ-S201 Flow Sensor → Collection Bucket</strong><span>Counts pulses through a 10 kΩ / 10 kΩ divider safe for ESP32 3.3V.</span></div>
+              <span class="n">04</span>
+              <div><strong>ZJ-S201 Inline Flow Sensor</strong><span>Confirms delivery via 10 k&Omega; / 10 k&Omega; voltage divider to D34.</span></div>
             </li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- Full-HD 2D Wiring Blueprint & Hardware Specs -->
-    <section id="wiring" class="section section-surface">
-      <div class="container">
-        <div class="section-head reveal">
-          <span class="eyebrow">Wiring &amp; Specifications</span>
-          <h2>Full-HD 2D circuit blueprint &amp; verified BOM.</h2>
-          <p>Organized into five standalone color-coded wiring cards with zero crossing spaghetti wires. Click the diagram to inspect at full 2200 × 1560 resolution.</p>
-        </div>
-
-        <div class="blueprint-frame reveal">
-          <button class="media-trigger" type="button" data-lightbox="3" aria-label="Zoom full HD 2D circuit diagram">
-            <img src="./assets/circuit-2d.png" alt="Flushit 2D circuit diagram organized into 5 cards: Power Supply, ESP32 Master Pin Map, Sensor and OLED Screen, Manual Button and LED, DRV8837 Latching Valve H-Bridge, and ZJ-S201 Flow Sensor" width="2200" height="1560" />
-          </button>
-          <div class="blueprint-bar">
-            <span><strong>Cards A–E:</strong> Power · I2C Sensors · DRV8837 Latching Driver · Manual Button &amp; LED · ZJ-S201 Flow Sensor</span>
-            <button class="btn btn-primary btn-sm" type="button" data-lightbox="3">Zoom Blueprint (2200 × 1560)</button>
+    <!-- Circuit Blueprint & Technical Specifications -->
+    <section id="specs" class="band light-band">
+      <div class="wrap">
+        <div class="section-intro reveal">
+          <span class="mono-label">06 / Specifications</span>
+          <div>
+            <p class="section-statement">
+              Every pin documented. <strong>Zero guesswork wiring.</strong>
+            </p>
+            <p class="section-desc">Five standalone color-coded wiring cards (Cards A&ndash;E) designed for clean, mistake-free assembly.</p>
           </div>
         </div>
 
-        <div class="spec-table-wrap reveal">
-          <table class="spec-table">
-            <thead>
-              <tr>
-                <th>Subsystem</th>
-                <th>Component</th>
-                <th>Pins / Interface</th>
-                <th>Key Spec</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>Controller</td>
-                <td>ESP32 Type-C (30-pin)</td>
-                <td><code>3.3V logic</code> · USB-C</td>
-                <td>11 of 30 pins used</td>
-              </tr>
-              <tr>
-                <td>Presence Sensor</td>
-                <td>VL53L1X Time-of-Flight</td>
-                <td>I2C <code>0x29</code> · <code>D21/D22</code></td>
-                <td>Up to 4 m · 2 s dwell filter</td>
-              </tr>
-              <tr>
-                <td>Display</td>
-                <td>0.96" OLED (SSD1306)</td>
-                <td>I2C <code>0x3C</code> · <code>D21/D22</code></td>
-                <td>Shared 4-wire I2C bus</td>
-              </tr>
-              <tr>
-                <td>Valve Driver</td>
-                <td>TI DRV8837 H-Bridge</td>
-                <td><code>D25</code> IN1 · <code>D26</code> IN2 · <code>D27</code> nSLEEP</td>
-                <td>1.8–11V · 3A peak · &lt; 1 µA sleep</td>
-              </tr>
-              <tr>
-                <td>Solenoid Valve</td>
-                <td>½" 6V Bistable Latching</td>
-                <td>DRV8837 <code>OUT1 / OUT2</code></td>
-                <td>45 ms +6V open / −6V close</td>
-              </tr>
-              <tr>
-                <td>Flow Sensor</td>
-                <td>ZJ-S201 ½" Inline Hall</td>
-                <td><code>D34</code> via <code>10 kΩ / 10 kΩ</code> divider</td>
-                <td>Steps output safely to ~3V</td>
-              </tr>
-              <tr>
-                <td>Power Rail</td>
-                <td>4× AA Battery Pack</td>
-                <td><code>VIN (+6V)</code> &amp; DRV8837 <code>VM</code></td>
-                <td><code>4700 µF 25V</code> buffer capacitor</td>
-              </tr>
-              <tr>
-                <td>User Controls</td>
-                <td>Push Button &amp; 5 mm LED</td>
-                <td><code>D33</code> Button · <code>D18</code> + <code>220 Ω</code> LED</td>
-                <td>Manual flush &amp; valve state mirror</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="blueprint-box reveal">
+          <button class="img-btn" type="button" data-lb="3" aria-label="Zoom 2200 by 1560 2D circuit blueprint">
+            <img src="./assets/circuit-2d.png" alt="Flushit 2D circuit diagram with 5 color-coded cards covering power, ESP32 pin map, I2C sensors, DRV8837 latching valve driver, and ZJ-S201 flow sensor" width="2200" height="1560" />
+          </button>
+          <div class="blueprint-bar">
+            <span class="mono-label">Fig. 04 &middot; Cards A&ndash;E Schematic (2200 &times; 1560)</span>
+            <button class="btn-link-inline" type="button" data-lb="3">Open zoomable blueprint &nearr;</button>
+          </div>
         </div>
 
-        <div class="safety-note reveal">
-          <strong>Bench Safety Note (Card A):</strong> Never plug in USB-C while the +6V battery pack is connected to <code>VIN</code>. Unplug <code>+6V → VIN</code> before flashing firmware, then reconnect after unplugging USB.
+        <div class="tech-specs reveal" role="table" aria-label="Hardware specifications">
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Controller</div>
+            <div class="spec-part">ESP32 Type-C (30-pin, 3.3V logic)</div>
+            <div class="spec-detail">11 of 30 pins used &middot; USB-C</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Presence Sensing</div>
+            <div class="spec-part">VL53L1X Time-of-Flight laser sensor</div>
+            <div class="spec-detail">I2C 0x29 &middot; D21/D22 &middot; 4 m max &middot; 2 s dwell</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Display</div>
+            <div class="spec-part">0.96&Prime; OLED (SSD1306)</div>
+            <div class="spec-detail">I2C 0x3C &middot; Shared 4-wire bus</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Valve Driver</div>
+            <div class="spec-part">TI DRV8837 H-bridge</div>
+            <div class="spec-detail">D25/D26/D27 &middot; 1.8&ndash;11V &middot; 3A peak &middot; &lt; 1 &micro;A sleep</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Solenoid Valve</div>
+            <div class="spec-part">&frac12;&Prime; 6V bistable latching solenoid</div>
+            <div class="spec-detail">OUT1/OUT2 &middot; 45 ms +6V open / &minus;6V close</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Flow Verification</div>
+            <div class="spec-part">ZJ-S201 &frac12;&Prime; inline Hall sensor</div>
+            <div class="spec-detail">D34 via 10 k&Omega; / 10 k&Omega; divider (~3V safe)</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Power Architecture</div>
+            <div class="spec-part">4&times; AA battery pack (6.0&ndash;6.4V fresh)</div>
+            <div class="spec-detail">VIN &amp; VM &middot; 4700 &micro;F 25V buffer cap</div>
+          </div>
+          <div class="spec-row" role="row">
+            <div class="spec-cat">Manual Interface</div>
+            <div class="spec-part">Tactile push button &amp; 5 mm status LED</div>
+            <div class="spec-detail">D33 button &middot; D18 via 220 &Omega; resistor</div>
+          </div>
+        </div>
+
+        <div class="safety-strip reveal">
+          <strong>Safety Note</strong>
+          <span>Disconnect the +6V battery rail from <code>VIN</code> before attaching USB-C to flash firmware; avoid dual-powering USB and battery simultaneously.</span>
         </div>
       </div>
     </section>
 
-    <!-- Shareable HD Gallery -->
-    <section id="gallery" class="section">
-      <div class="container">
-        <div class="section-head reveal">
-          <span class="eyebrow">HD Media Gallery</span>
-          <h2>Click any visual to inspect or download.</h2>
-          <p>Clean high-resolution product renders, bench prototype layout, and wiring blueprints ready for demos and presentations.</p>
+    <!-- Editorial 2x2 Media Index -->
+    <section id="media" class="band soft-band">
+      <div class="wrap">
+        <div class="section-intro reveal">
+          <span class="mono-label">07 / Media Archive</span>
+          <div>
+            <p class="section-statement">High-resolution plates ready for review.</p>
+          </div>
         </div>
 
-        <div class="gallery-grid reveal">
-          <button class="gallery-card" type="button" data-lightbox="0">
-            <div class="gallery-thumb"><img src="./assets/cover_hero_urinal.jpg" alt="Mounted Flushit unit render" loading="lazy" /></div>
-            <div class="gallery-caption"><strong>Mounted Concept Render</strong><span>1152 × 864 · JPG</span></div>
+        <div class="gallery-2x2 reveal">
+          <button class="fig-card" type="button" data-lb="0">
+            <div class="fig-frame"><img src="./assets/cover_hero_urinal.jpg" alt="Flushit exterior retrofit mount render" loading="lazy" /></div>
+            <div class="fig-meta">
+              <span class="fig-title">FIG. 01 &mdash; Exterior Retrofit Concept</span>
+              <span class="fig-res">1152 &times; 864</span>
+            </div>
           </button>
-          <button class="gallery-card" type="button" data-lightbox="1">
-            <div class="gallery-thumb"><img src="./assets/two_module_exploded.jpg" alt="Exploded two-module view" loading="lazy" /></div>
-            <div class="gallery-caption"><strong>Exploded Architecture</strong><span>1152 × 864 · JPG</span></div>
+
+          <button class="fig-card" type="button" data-lb="1">
+            <div class="fig-frame"><img src="./assets/two_module_exploded.jpg" alt="Exploded two-module hardware assembly" loading="lazy" /></div>
+            <div class="fig-meta">
+              <span class="fig-title">FIG. 02 &mdash; Exploded Two-Module Assembly</span>
+              <span class="fig-res">1152 &times; 864</span>
+            </div>
           </button>
-          <button class="gallery-card" type="button" data-lightbox="2">
-            <div class="gallery-thumb"><img src="./assets/bucket_test_rig.jpg" alt="Bench test rig photo" loading="lazy" /></div>
-            <div class="gallery-caption"><strong>Gravity Test Rig</strong><span>1152 × 864 · JPG</span></div>
+
+          <button class="fig-card" type="button" data-lb="2">
+            <div class="fig-frame"><img src="./assets/bucket_test_rig.jpg" alt="Gravity-fed validation test rig" loading="lazy" /></div>
+            <div class="fig-meta">
+              <span class="fig-title">FIG. 03 &mdash; Gravity-Fed Validation Rig</span>
+              <span class="fig-res">1152 &times; 864</span>
+            </div>
           </button>
-          <button class="gallery-card" type="button" data-lightbox="3">
-            <div class="gallery-thumb"><img src="./assets/circuit-2d.png" alt="2D circuit blueprint" loading="lazy" /></div>
-            <div class="gallery-caption"><strong>2D Circuit Blueprint</strong><span>2200 × 1560 · PNG</span></div>
+
+          <button class="fig-card" type="button" data-lb="3">
+            <div class="fig-frame"><img src="./assets/circuit-2d.png" alt="2D five-card wiring blueprint" loading="lazy" /></div>
+            <div class="fig-meta">
+              <span class="fig-title">FIG. 04 &mdash; 2D Circuit Blueprint</span>
+              <span class="fig-res">2200 &times; 1560</span>
+            </div>
           </button>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Footer -->
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-inner">
-        <a class="brand footer-brand" href="#top">
-          <span class="brand-mark" aria-hidden="true"></span>
-          <span>Flushit</span>
-        </a>
-        <div class="footer-links">
-          <a href="./viewer-exterior.html" target="_blank" rel="noopener noreferrer">Exterior 3D ↗</a>
-          <a href="./viewer-interior.html" target="_blank" rel="noopener noreferrer">Internal Wiring 3D ↗</a>
-          <a href="./assets/circuit-2d.png" target="_blank" rel="noopener noreferrer">2D Blueprint ↗</a>
-          <a href="https://github.com/PhaNtoM-GHosT-11101/flushit" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+  <!-- Architectural Footer -->
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div>
+          <a class="wordmark footer-brand" href="#top">
+            <span class="wordmark-glyph" aria-hidden="true"></span>
+            <span>Flushit</span>
+          </a>
+          <p class="footer-tagline">External retrofit automatic urinal flush system engineered for minimal plumbing modification and pulse-only battery operation.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4>Explore</h4>
+          <a href="#concept">Concept</a>
+          <a href="#architecture">Architecture</a>
+          <a href="#sequence">Control Sequence</a>
+          <a href="#specs">Specifications</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>Interactive</h4>
+          <a href="./viewer-exterior.html" target="_blank" rel="noopener noreferrer">Exterior 3D &nearr;</a>
+          <a href="./viewer-interior.html" target="_blank" rel="noopener noreferrer">Internal Wiring 3D &nearr;</a>
+          <a href="./assets/circuit-2d.png" target="_blank" rel="noopener noreferrer">2D Blueprint &nearr;</a>
+        </div>
+
+        <div class="footer-col">
+          <h4>Source</h4>
+          <a href="https://github.com/PhaNtoM-GHosT-11101/flushit" target="_blank" rel="noopener noreferrer">GitHub Repository &nearr;</a>
+          <a href="#media">HD Media Archive</a>
         </div>
       </div>
-      <div class="footer-note">
-        <span>Flushit v0.1 Hardware Prototype · External retrofit automatic urinal flush system.</span>
-        <span>Built with static HTML, CSS, JS &amp; Three.js</span>
+
+      <div class="footer-bottom">
+        <span>Flushit &middot; Model 01 Hardware Prototype</span>
+        <span>Static WebGL &amp; Three.js Showcase</span>
       </div>
     </div>
   </footer>
 
-  <!-- Full-HD Lightbox -->
-  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="HD image viewer">
+  <!-- Lightbox -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="High-resolution viewer">
     <div class="lb-bar">
       <div>
         <span id="lbTitle" class="lb-title"></span>
         <span id="lbMeta" class="lb-meta"></span>
       </div>
       <div class="lb-actions">
-        <button id="lbZoomOut" class="lb-btn" type="button" aria-label="Zoom out">−</button>
+        <button id="lbZoomOut" class="lb-btn" type="button" aria-label="Zoom out">&minus;</button>
         <button id="lbZoomIn" class="lb-btn" type="button" aria-label="Zoom in">+</button>
-        <button id="lbPrev" class="lb-btn" type="button" aria-label="Previous image">←</button>
-        <button id="lbNext" class="lb-btn" type="button" aria-label="Next image">→</button>
+        <button id="lbPrev" class="lb-btn" type="button" aria-label="Previous">&larr;</button>
+        <button id="lbNext" class="lb-btn" type="button" aria-label="Next">&rarr;</button>
         <a id="lbDownload" class="lb-btn" href="./assets/cover_hero_urinal.jpg" download>Download</a>
-        <button id="lbClose" class="lb-btn" type="button" aria-label="Close viewer">Close ×</button>
+        <button id="lbClose" class="lb-btn" type="button" aria-label="Close">Close</button>
       </div>
     </div>
     <div id="lbStage" class="lb-stage">
