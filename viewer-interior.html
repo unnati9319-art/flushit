@@ -838,7 +838,73 @@
     labelEls[a.id] = el;
   });
 
-  function selectItem(id, openSheet = true) {
+  const compFocus = {
+    esp32:     { tgt: [-4.3, 2.6, -2.6], offset: [3.2, 10.5, 9], dotPos: [-4.3, 2.6, -1.7] },
+    batteries: { tgt: [5.4, 2.3, -1.6],  offset: [4, 6, 15],     dotPos: [5.4, 2.3, -0.3] },
+    drv8837:   { tgt: [0.6, 0.2, 0.8],   offset: [3, 3, 11],     dotPos: [0.6, 0.2, 1.3] },
+    capacitor: { tgt: [3.2, -1.0, 2.0],  offset: [4, 3, 10],     dotPos: [3.2, -1.0, 3.0] },
+    vl53l1x:   { tgt: [-1.3, 4.6, 4.2],  offset: [2, 2, 10],     dotPos: [-1.3, 4.6, 4.7] },
+    oled:      { tgt: [-5.6, 4.4, 4.2],  offset: [1, 1.5, 11],   dotPos: [-5.6, 4.4, 4.6] },
+    r10k:      { tgt: [-1.3, -1.3, 1.8], offset: [2.5, 3, 9.5],  dotPos: [-1.3, -1.3, 2.1] },
+    r220:      { tgt: [-6.0, -1.2, 2.4], offset: [2.5, 3, 9.5],  dotPos: [-6.0, -1.2, 2.7] },
+    led:       { tgt: [-8.2, 0.2, 4.4],  offset: [-2, 2, 10],    dotPos: [-8.2, 0.2, 4.8] },
+    button:    { tgt: [-9.2, 2.5, 1.2],  offset: [-10, 3, 8],    dotPos: [-9.6, 2.5, 1.2] },
+    valve:     { tgt: [2.8, -6.5, -0.2], offset: [5, 3, 15],     dotPos: [1.8, -6.5, 1.4] },
+    flow:      { tgt: [8.0, -6.5, -0.2], offset: [4, 3, 15],     dotPos: [7.1, -6.5, 1.1] },
+  };
+
+  // Translucent pulsing red highlight beacon for the active component
+  const focusBeacon = new THREE.Group();
+  focusBeacon.visible = false;
+  const beaconDotMat = new THREE.MeshBasicMaterial({
+    color: 0xff2b2b, transparent: true, opacity: 0.62, depthTest: false, depthWrite: false, toneMapped: false
+  });
+  const beaconDot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), beaconDotMat);
+  beaconDot.renderOrder = 999;
+  const beaconRingMat = new THREE.MeshBasicMaterial({
+    color: 0xff2b2b, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false
+  });
+  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.64, 32), beaconRingMat);
+  beaconRing.renderOrder = 998;
+  focusBeacon.add(beaconDot, beaconRing);
+  scene.add(focusBeacon);
+  let beaconActiveId = null;
+
+  function updateFocusBeacon() {
+    if (!beaconActiveId || !compFocus[beaconActiveId]) {
+      focusBeacon.visible = false;
+      return;
+    }
+    focusBeacon.visible = true;
+    focusBeacon.position.set(...compFocus[beaconActiveId].dotPos);
+    beaconRing.lookAt(camera.position);
+    const pulse = (Math.sin(clock.elapsedTime * 4.2) + 1) * 0.5;
+    beaconRing.scale.setScalar(0.95 + pulse * 0.55);
+    beaconRingMat.opacity = 0.55 - pulse * 0.42;
+    beaconDotMat.opacity = 0.58 + pulse * 0.18;
+  }
+
+  function focusItem(id, instant = false) {
+    const cfg = compFocus[id];
+    if (!cfg) return;
+    beaconActiveId = id;
+    const tt = new THREE.Vector3(...cfg.tgt);
+    const tp = tt.clone().add(new THREE.Vector3(...cfg.offset));
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+    if (instant) {
+      camAnim = null;
+      camera.position.copy(tp);
+      controls.target.copy(tt);
+      controls.update();
+      updateFocusBeacon();
+      renderer.render(scene, camera);
+      updateLabels();
+      return;
+    }
+    camAnim = { fp: camera.position.clone(), tp, ft: controls.target.clone(), tt, t: 0 };
+  }
+
+  function selectItem(id, openSheet = true, opts = {}) {
     selectedId = id;
     const it = items.find(x => x.id === id);
     if (!it) return;
@@ -848,6 +914,7 @@
     insWarn.textContent = it.warn;
     document.querySelectorAll('.comp-item').forEach(e => e.classList.toggle('active', e.dataset.id === id));
     Object.keys(labelEls).forEach(k => labelEls[k].classList.toggle('selected', k === id));
+    if (opts.focus !== false) focusItem(id, Boolean(opts.instant));
     if (openSheet && window.innerWidth <= 820) {
       document.querySelector('.sidebar').classList.add('mobile-open');
       document.querySelector('.legend').classList.remove('mobile-open');
@@ -879,7 +946,7 @@
     row.addEventListener('click', () => selectItem(it.id));
     compList.appendChild(row);
   });
-  selectItem('esp32', false);
+  selectItem('esp32', false, { focus: false });
 
   // Click raycasting in 3D
   const rc = new THREE.Raycaster(), ptr = new THREE.Vector2();
@@ -941,6 +1008,7 @@
     plumb: { pos: [12, -5, 22],  tgt: [3.8, -5.8, 0] },
   };
   let camAnim = null;
+  controls.addEventListener('start', () => { camAnim = null; });
   document.querySelectorAll('.cam-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
@@ -992,6 +1060,7 @@
       });
     }
     controls.update();
+    updateFocusBeacon();
     renderer.render(scene, camera);
     updateLabels();
   }
@@ -1006,6 +1075,7 @@
       renderer.render(scene, camera);
       updateLabels();
     },
+    focusItem(id) { selectItem(id, false, { instant: true }); },
     openSch() { modal.classList.add('open'); },
     setLabels(on) { labelsOn = on; labelsLayer.style.display = on ? 'block' : 'none'; updateLabels(); }
   };

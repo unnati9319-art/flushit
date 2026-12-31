@@ -466,11 +466,23 @@
 
   const explodableParts = [];
   const partMeta = {};
+  const xrayMats = [matShellWhite, matShellRear, matBrushedSteel];
+  const xrayBaseSet = new Set(xrayMats);
 
   function registerPart(id, group, title, desc, explodeVec) {
     group.name = id;
     group.userData = { id, basePos: group.position.clone(), explodeVec: new THREE.Vector3(...explodeVec) };
-    group.traverse(ch => { if (ch.isMesh) ch.userData.partId = id; });
+    group.traverse(ch => {
+      if (ch.isMesh) {
+        ch.userData.partId = id;
+        // Clone materials per part so selection highlighting doesn't leak or cancel on shared materials
+        if (ch.material && ch.material !== matLed && ch.material.emissive) {
+          const isXray = xrayBaseSet.has(ch.material);
+          ch.material = ch.material.clone();
+          if (isXray) xrayMats.push(ch.material);
+        }
+      }
+    });
     productRoot.add(group);
     explodableParts.push(group);
     partMeta[id] = { title, desc };
@@ -715,7 +727,102 @@
   const partDesc = document.getElementById('part-desc');
   let selectedId = null;
 
-  function selectPart(id) {
+  const partFocus = {
+    strainer:    { offset: [14, 7, 22],  tgtOffset: [0.8, -0.5, 0], minExp: 0,    dotOffset: [0.2, 0, 2.3] },
+    valve:       { offset: [-20, 5, 16], tgtOffset: [-2.2, 0, 0],   minExp: 0.55, dotOffset: [-1.4, 0.1, 2.9] },
+    nrv:         { offset: [14, 3, 21],  tgtOffset: [0, 0, 0],      minExp: 0,    dotOffset: [0, 0, 2.5] },
+    rear_shell:  { offset: [24, 10, 14], tgtOffset: [0, 0, 1.7],    minExp: 0.4,  dotOffset: [0, 0, 3.8] },
+    batteries:   { offset: [14, 6, 20],  tgtOffset: [0, 0, 0.2],    minExp: 0.75, dotOffset: [0, 0, 1.1] },
+    pcb:         { offset: [-16, 7, 18], tgtOffset: [0, 0, 0.4],    minExp: 0.75, dotOffset: [0, 0, 1.2] },
+    gasket:      { offset: [22, 6, 16],  tgtOffset: [0, 0, 0.2],    minExp: 0.75, dotOffset: [0, 4.3, 0.5] },
+    front_shell: { offset: [11, 5, 25],  tgtOffset: [0, 0, 1.0],    minExp: 0,    dotOffset: [0, 2.6, 2.15] },
+  };
+
+  // Translucent pulsing red highlight beacon (lives on scene, excluded from GLB export)
+  const focusBeacon = new THREE.Group();
+  focusBeacon.visible = false;
+  const beaconDotMat = new THREE.MeshBasicMaterial({
+    color: 0xff2b2b, transparent: true, opacity: 0.62, depthTest: false, depthWrite: false, toneMapped: false
+  });
+  const beaconDot = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 24), beaconDotMat);
+  beaconDot.renderOrder = 999;
+  const beaconRingMat = new THREE.MeshBasicMaterial({
+    color: 0xff2b2b, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false
+  });
+  const beaconRing = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.28, 32), beaconRingMat);
+  beaconRing.renderOrder = 998;
+  focusBeacon.add(beaconDot, beaconRing);
+  scene.add(focusBeacon);
+
+  function updateFocusBeacon() {
+    if (!selectedId || !partFocus[selectedId]) {
+      focusBeacon.visible = false;
+      return;
+    }
+    const grp = explodableParts.find(g => g.userData.id === selectedId);
+    if (!grp) return;
+    focusBeacon.visible = true;
+    focusBeacon.position.copy(grp.position).add(new THREE.Vector3(...partFocus[selectedId].dotOffset));
+    beaconRing.lookAt(camera.position);
+    const pulse = (Math.sin(clock.elapsedTime * 4.2) + 1) * 0.5;
+    beaconRing.scale.setScalar(0.95 + pulse * 0.55);
+    beaconRingMat.opacity = 0.55 - pulse * 0.42;
+    beaconDotMat.opacity = 0.58 + pulse * 0.18;
+  }
+
+  function applyExplodeNow(val) {
+    explodeTarget = explodeCurrent = val;
+    const pct = Math.round(val * 100);
+    explodeSlider.value = pct;
+    hudExplode.textContent = pct + '%';
+    explodableParts.forEach(g => g.position.copy(g.userData.basePos).addScaledVector(g.userData.explodeVec, explodeCurrent));
+    sMesh.position.set(2.0 + explodeCurrent * 3.8, -1.4 - explodeCurrent * 3.8, 0);
+    sCap.position.set(3.8 + explodeCurrent * 5.8, -3.2 - explodeCurrent * 5.8, 0);
+    sensorCone.position.z = frontGrp.position.z + 2.1;
+    sensorCone.visible = coneOn && !isoOn && (explodeCurrent < 0.12);
+  }
+
+  function focusPart(id, instant = false) {
+    const grp = explodableParts.find(g => g.userData.id === id);
+    const cfg = partFocus[id];
+    if (!grp || !cfg) return;
+
+    const neededExp = (!xrayOn && explodeTarget < cfg.minExp) ? cfg.minExp : explodeTarget;
+    if (neededExp !== explodeTarget) {
+      explodeTarget = neededExp;
+      const pct = Math.round(neededExp * 100);
+      explodeSlider.value = pct;
+      hudExplode.textContent = pct + '%';
+    }
+
+    const toTgt = grp.userData.basePos.clone()
+      .addScaledVector(grp.userData.explodeVec, neededExp)
+      .add(new THREE.Vector3(...cfg.tgtOffset));
+    const toPos = toTgt.clone().add(new THREE.Vector3(...cfg.offset));
+
+    document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+
+    if (instant) {
+      applyExplodeNow(neededExp);
+      camAnim = null;
+      camera.position.copy(toPos);
+      controls.target.copy(toTgt);
+      controls.update();
+      updateFocusBeacon();
+      renderer.render(scene, camera);
+      return;
+    }
+
+    camAnim = {
+      fromPos: camera.position.clone(),
+      toPos,
+      fromTgt: controls.target.clone(),
+      toTgt,
+      t: 0
+    };
+  }
+
+  function selectPart(id, opts = {}) {
     selectedId = id;
     const m = partMeta[id];
     if (!m) return;
@@ -731,12 +838,15 @@
       if (th) th.classList.remove('active');
     }
     explodableParts.forEach(grp => {
+      const isSelected = (grp.userData.id === id);
       grp.traverse(ch => {
         if (ch.isMesh && ch.material && ch.material.emissive && ch !== led) {
-          ch.material.emissiveIntensity = (grp.userData.id === id) ? 0.16 : 0;
+          ch.material.emissive.setHex(isSelected ? 0xef4444 : 0x000000);
+          ch.material.emissiveIntensity = isSelected ? 0.10 : 0;
         }
       });
     });
+    if (opts.focus !== false) focusPart(id, Boolean(opts.instant));
   }
 
   const shortLabels = {
@@ -826,7 +936,7 @@
   document.getElementById('btn-xray').addEventListener('click', e => {
     xrayOn = !xrayOn;
     e.target.classList.toggle('active', xrayOn);
-    [matShellWhite, matShellRear, matBrushedSteel].forEach(m => {
+    xrayMats.forEach(m => {
       m.transparent = xrayOn;
       m.opacity = xrayOn ? 0.28 : 1.0;
       m.depthWrite = !xrayOn;
@@ -857,6 +967,8 @@
     exploded: { pos: [74, 30, 86],  target: [2, 22, 26],  exp: 100 },
   };
   let camAnim = null;
+  // Let user dragging/zooming cancel an in-flight focus glide immediately
+  controls.addEventListener('start', () => { camAnim = null; });
   document.querySelectorAll('.cam-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
@@ -1004,6 +1116,7 @@
     }
 
     controls.update();
+    updateFocusBeacon();
     renderer.render(scene, camera);
   }
   animate();
@@ -1013,19 +1126,15 @@
     const c = cams[name];
     camera.position.set(...c.pos);
     controls.target.set(...c.target);
-    explodeTarget = explodeCurrent = c.exp / 100;
-    explodeSlider.value = c.exp;
-    hudExplode.textContent = c.exp + '%';
-    explodableParts.forEach(g => g.position.copy(g.userData.basePos).addScaledVector(g.userData.explodeVec, explodeCurrent));
-    sMesh.position.set(2.0 + explodeCurrent * 3.8, -1.4 - explodeCurrent * 3.8, 0);
-    sCap.position.set(3.8 + explodeCurrent * 5.8, -3.2 - explodeCurrent * 5.8, 0);
-    sensorCone.position.z = frontGrp.position.z + 2.1;
-    sensorCone.visible = coneOn && !isoOn && (explodeCurrent < 0.12);
+    applyExplodeNow(c.exp / 100);
     controls.update();
+    updateFocusBeacon();
     renderer.render(scene, camera);
+  }, focusPart(id) {
+    selectPart(id, { instant: true });
   }, setXray(on) {
     xrayOn = on;
-    [matShellWhite, matShellRear, matBrushedSteel].forEach(m => {
+    xrayMats.forEach(m => {
       m.transparent = on; m.opacity = on ? 0.28 : 1.0; m.depthWrite = !on;
     });
     renderer.render(scene, camera);
